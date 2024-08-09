@@ -1747,6 +1747,13 @@ public class CaptureModule extends CameraModule implements
     private Facing getFacingFromCameraId(int cameraId) {
         try {
             CameraManager manager = (CameraManager) mCameraActivity.getSystemService(Context.CAMERA_SERVICE);
+            if (manager.getCameraIdList().length == 1) {
+                Log.d(TAG, "Only one camera found.");
+                String oneCameraId = manager.getCameraIdList()[0];
+                CameraCharacteristics oneCharacteristics = manager.getCameraCharacteristics(oneCameraId);
+                int oneLensFacing = oneCharacteristics.get(CameraCharacteristics.LENS_FACING);
+                return (oneLensFacing == CameraCharacteristics.LENS_FACING_BACK) ? Facing.BACK : Facing.FRONT;
+            }
             String cameraIds = manager.getCameraIdList()[cameraId];
             Log.d(TAG,"cameraIds="+cameraIds);
             CameraCharacteristics characteristics = manager.getCameraCharacteristics(cameraIds);
