@@ -17,6 +17,7 @@
 package com.android.camera.one.v1;
 
 import android.hardware.Camera;
+
 import android.os.Handler;
 
 import com.android.camera.debug.Log;
@@ -163,6 +164,11 @@ public class LegacyOneCameraManagerImpl implements OneCameraManager {
 
     @Override
     public void setAvailabilityCallback(AvailabilityCallback callback, Handler handler) {
+        // Do nothing
+    }
+
+    @Override
+    public void clearAvailabilityCallback(AvailabilityCallback callback) {
         // Do nothing
     }
 

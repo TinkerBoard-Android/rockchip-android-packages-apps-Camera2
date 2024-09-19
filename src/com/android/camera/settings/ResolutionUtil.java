@@ -184,9 +184,12 @@ public class ResolutionUtil {
     private static List<Size> pickUpToThree(List<Size> sizes) {
         List<Size> result = new ArrayList<Size>();
         Size largest = sizes.get(0);
-        result.add(largest);
+        if (largest.width() != 1920 || largest.height() != 1088)
+            result.add(largest);
         Size lastSize = largest;
         for (Size size : sizes) {
+            if (size != null && size.width() == 1920 && size.height() == 1088)
+                continue;
             double targetArea = Math.pow(.5, result.size()) * area(largest);
             if (area(size) < targetArea) {
                 // This candidate is smaller than half the mega pixels of the
@@ -404,6 +407,24 @@ public class ResolutionUtil {
             }
         }
 
+        return maxSize;
+    }
+
+    public static Size getLargestPictureSize(List<Size> sizes) {
+        int maxPixelNumNoAspect = 0;
+        Size maxSize = new Size(0, 0);
+
+        // Fix for b/21758681
+        // Do first pass with the candidate with closest size, regardless of aspect ratio,
+        // to loosen the requirement of valid preview sizes.  As long as one size exists
+        // in the list, we should pass back a valid size.
+        for (Size size : sizes) {
+            int pixelNum = size.getWidth() * size.getHeight();
+            if (pixelNum > maxPixelNumNoAspect) {
+                maxPixelNumNoAspect = pixelNum;
+                maxSize = size;
+            }
+        }
         return maxSize;
     }
 

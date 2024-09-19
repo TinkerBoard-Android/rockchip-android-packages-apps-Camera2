@@ -16,7 +16,9 @@
 
 package com.android.camera;
 
+import android.annotation.TargetApi;
 import android.app.Activity;
+import android.app.ActivityManager;
 import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
 import android.content.ContentResolver;
@@ -24,10 +26,15 @@ import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Point;
+import android.graphics.RectF;
 import android.graphics.SurfaceTexture;
 import android.hardware.Camera;
+import android.hardware.camera2.CameraCharacteristics;
+import android.hardware.camera2.CameraManager;
+import android.hardware.camera2.CameraAccessException;
 import android.location.Location;
 import android.media.AudioManager;
 import android.media.CamcorderProfile;
@@ -45,6 +52,7 @@ import android.provider.MediaStore;
 import android.provider.MediaStore.MediaColumns;
 import android.provider.MediaStore.Video;
 import android.view.KeyEvent;
+import android.view.OrientationEventListener;
 import android.view.View;
 import android.widget.Toast;
 
@@ -55,6 +63,7 @@ import com.android.camera.app.MediaSaver;
 import com.android.camera.app.MemoryManager;
 import com.android.camera.app.MemoryManager.MemoryListener;
 import com.android.camera.app.OrientationManager;
+import com.android.camera.debug.DebugPropertyHelper;
 import com.android.camera.debug.Log;
 import com.android.camera.exif.ExifInterface;
 import com.android.camera.hardware.HardwareSpec;
@@ -63,6 +72,7 @@ import com.android.camera.module.ModuleController;
 import com.android.camera.settings.Keys;
 import com.android.camera.settings.SettingsManager;
 import com.android.camera.settings.SettingsUtil;
+import com.android.camera.ui.CountDownView;
 import com.android.camera.ui.TouchCoordinate;
 import com.android.camera.util.AndroidServices;
 import com.android.camera.util.ApiHelper;
@@ -90,9 +100,12 @@ import java.util.Set;
 public class VideoModule extends CameraModule
         implements FocusOverlayManager.Listener, MediaRecorder.OnErrorListener,
         MediaRecorder.OnInfoListener, MemoryListener,
-        OrientationManager.OnOrientationChangeListener, VideoController {
+        /*OrientationManager.OnOrientationChangeListener,*/ VideoController,
+        SettingsManager.OnSettingChangedListener,
+        CountDownView.OnCountDownStatusListener {
 
     private static final Log.Tag TAG = new Log.Tag("VideoModule");
+    private final boolean DEBUG = DebugPropertyHelper.isDebugOn();
 
     // Messages defined for the UI thread handler.
     private static final int MSG_CHECK_DISPLAY_ROTATION = 4;
@@ -148,6 +161,9 @@ public class VideoModule extends CameraModule
     private long mRecordingStartTime;
     private boolean mRecordingTimeCountsDown = false;
     private long mOnResumeTime;
+    // The video file that the hardware camera is about to record into
+    // (or is recording into.
+    private String mVideoFilename;
     private ParcelFileDescriptor mVideoFileDescriptor;
 
     // The video file that has already been recorded, and that is being
@@ -180,6 +196,9 @@ public class VideoModule extends CameraModule
     private VideoUI mUI;
     private CameraProxy mCameraDevice;
 
+    // The degrees of the device rotated clockwise from its natural orientation.
+    private int mOrientation = OrientationEventListener.ORIENTATION_UNKNOWN;
+
     private float mZoomValue;  // The current zoom ratio.
 
     private final MediaSaver.OnMediaSavedListener mOnVideoSavedListener =
@@ -208,6 +227,12 @@ public class VideoModule extends CameraModule
     private boolean mMirror;
     private boolean mFocusAreaSupported;
     private boolean mMeteringAreaSupported;
+    private boolean mAwbLockSupported;
+    private List<String> mSupportedColorEffects;
+    private List<String> mSupportedAntiBandings;
+    private int mTimerDuration;
+    private SoundPlayer mCountdownSoundPlayer;
+    private boolean mSoundplayer=false;
 
     private final CameraAgent.CameraAFCallback mAutoFocusCallback =
             new CameraAgent.CameraAFCallback() {
@@ -337,8 +362,13 @@ public class VideoModule extends CameraModule
         mActivity.setPreviewStatusListener(mUI);
 
         SettingsManager settingsManager = mActivity.getSettingsManager();
-        mCameraId = settingsManager.getInteger(mAppController.getModuleScope(),
+        mCameraId = settingsManager.getInteger(SettingsManager.SCOPE_GLOBAL,
                                                Keys.KEY_CAMERA_ID);
+        Log.d(TAG, "init mCameraId= " + mCameraId);
+        mCameraId = getAvailableFacingFromCameraId(mCameraId);
+        Log.d(TAG, "getAvailableFacingFromCameraId done mCameraId:" + mCameraId);
+        settingsManager.set(SettingsManager.SCOPE_GLOBAL,
+                            Keys.KEY_CAMERA_ID, mCameraId);
 
         /*
          * To reduce startup time, we start the preview in another thread.
@@ -358,10 +388,24 @@ public class VideoModule extends CameraModule
         mUI.setOrientationIndicator(0, false);
         setDisplayOrientation();
 
+        mUI.setCountdownFinishedListener(this);
+        if(!mSoundplayer){
+            mCountdownSoundPlayer = new SoundPlayer(mAppController.getAndroidContext());
+            mSoundplayer = true;
+        }
         mPendingSwitchCameraId = -1;
 
         mShutterIconId = CameraUtil.getCameraShutterIconId(
                 mAppController.getCurrentModuleIndex(), mAppController.getAndroidContext());
+
+        // TODO: Make this a part of app controller API.
+        View cancelButton = mActivity.findViewById(R.id.shutter_cancel_button);
+        cancelButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                cancelCountDown();
+            }
+        });
     }
 
     @Override
@@ -381,7 +425,9 @@ public class VideoModule extends CameraModule
 
     @Override
     public void onSingleTapUp(View view, int x, int y) {
-        if (mPaused || mCameraDevice == null) {
+        if (mPaused || mCameraDevice == null
+                || mSwitchingCamera || mSnapshotInProgress || ActivityManager.isUserAMonkey()) {
+            Log.d(TAG, "camera busy ignore touch focus");
             return;
         }
         if (mMediaRecorderRecording) {
@@ -400,7 +446,8 @@ public class VideoModule extends CameraModule
 
     private void takeASnapshot() {
         // Only take snapshots if video snapshot is supported by device
-        if(!mCameraCapabilities.supports(CameraCapabilities.Feature.VIDEO_SNAPSHOT)) {
+        if(!mCameraCapabilities.supports(CameraCapabilities.Feature.VIDEO_SNAPSHOT)
+                && !DebugPropertyHelper.isVideoSnapShotEnabled()) {
             Log.w(TAG, "Cannot take a video snapshot - not supported by hardware");
             return;
         }
@@ -409,6 +456,19 @@ public class VideoModule extends CameraModule
                     || !mAppController.isShutterEnabled() || mCameraDevice == null) {
                 return;
             }
+
+            // Set JPEG orientation. Even if screen UI is locked in portrait, camera orientation should
+            // still match device orientation (e.g., users should always get landscape photos while
+            // capturing by putting device in landscape.)
+            if (mOrientation == OrientationEventListener.ORIENTATION_UNKNOWN)
+                mOrientation = mDisplayRotation;
+            int orientation = mOrientation;
+            Characteristics info = mActivity.getCameraProvider().getCharacteristics(mCameraId);
+            int jpegRotation = info.getJpegOrientation(orientation);
+            mCameraDevice.setJpegOrientation(jpegRotation);
+            Log.v(TAG, "capture orientation (screen:device:used:jpeg) " +
+                    mDisplayRotation + ":" + mOrientation + ":" +
+                    orientation + ":" + jpegRotation);
 
             Location loc = mLocationManager.getCurrentLocation();
             CameraUtil.setGpsParameters(mCameraSettings, loc);
@@ -481,9 +541,67 @@ public class VideoModule extends CameraModule
     }
 
     @Override
-    public void onOrientationChanged(OrientationManager orientationManager,
-                                     OrientationManager.DeviceOrientation deviceOrientation) {
-        mUI.onOrientationChanged(orientationManager, deviceOrientation);
+    public void onOrientationChanged(int orientation) {
+        //mUI.onOrientationChanged(orientationManager, deviceOrientation);
+        // We keep the last known orientation. So if the user first orient
+        // the camera then point the camera to floor or sky, we still have
+        // the correct orientation.
+        if (orientation == OrientationEventListener.ORIENTATION_UNKNOWN) {
+            return;
+        }
+        if (!CameraUtil.AUTO_ROTATE_SENSOR) {
+            if (CameraUtil.mLastOrientation != OrientationEventListener.ORIENTATION_UNKNOWN
+                    && mOrientation != OrientationEventListener.ORIENTATION_UNKNOWN) {
+                int newOrientation = CameraUtil.roundOrientation(orientation, mOrientation);
+
+                if (mOrientation != newOrientation) {
+                    mOrientation = newOrientation;
+                }
+
+                if (!CameraUtil.AUTO_ROTATE_SENSOR) {
+                    int tmp = (360 - orientation) % 360;
+                    if (CameraUtil.mLastOrientation != tmp) {
+                        Log.i(TAG, "mLastOrientation = " + CameraUtil.mLastOrientation
+                                + ",mOrientation = " + tmp
+                                + ",mLastUIRotatedRawOrientation = " + CameraUtil.mLastUIRotatedRawOrientation
+                                + ",mRawOrientation = " + CameraUtil.mRawOrientation);
+                        if (Math.abs(CameraUtil.mRawOrientation - CameraUtil.mLastUIRotatedRawOrientation) < 10) return;
+                        CameraUtil.calculateCurrentScreenOrientation(CameraUtil.mLastOrientation, tmp, mActivity);
+                        mUI.updateUIByOrientation();
+                        CameraUtil.mLastUIRotatedRawOrientation = CameraUtil.mRawOrientation;
+                        CameraUtil.mLastOrientation = (360 - mOrientation) % 360;
+                    }
+                }
+            } else {
+                if (CameraUtil.mLastOrientation != OrientationEventListener.ORIENTATION_UNKNOWN) {
+                    //CameraUtil.mLastOrientation = (360 - orientation) % 360;
+                } else
+                    CameraUtil.mLastOrientation = CameraUtil.getDisplayRotation(mActivity);
+                Log.i(TAG, "init mLastOrientation from displayRotation = " + CameraUtil.mLastOrientation
+                        + ",mOrientation = " + mOrientation
+                        + ",getDisplayRotation = " + CameraUtil.getDisplayRotation(mActivity));
+
+                int newOrientation = CameraUtil.roundOrientation(orientation, mOrientation);
+
+                if (mOrientation != newOrientation) {
+                    mOrientation = newOrientation;
+                }
+
+                int tmp = (360 - orientation) % 360;
+                CameraUtil.calculateCurrentScreenOrientation(CameraUtil.mLastOrientation, tmp, mActivity);
+                mUI.updateUIByOrientation();
+                CameraUtil.mLastUIRotatedRawOrientation = CameraUtil.mRawOrientation;
+                CameraUtil.mLastOrientation = (360 - mOrientation) % 360;
+                return;
+            }
+        } else {
+            int newOrientation = CameraUtil.roundOrientation(orientation, mOrientation);
+
+            if (mOrientation != newOrientation) {
+                mOrientation = newOrientation;
+            }
+            mOrientation = (360 - orientation) % 360;
+        }
     }
 
     private final ButtonManager.ButtonCallback mFlashCallback =
@@ -502,7 +620,7 @@ public class VideoModule extends CameraModule
         new ButtonManager.ButtonCallback() {
             @Override
             public void onStateChanged(int state) {
-                if (mPaused || mAppController.getCameraProvider().waitingForCamera()) {
+                if (mPaused || mAppController.getCameraProvider().waitingForCamera() || mMediaRecorderRecording) {
                     return;
                 }
                 ButtonManager buttonManager = mActivity.getButtonManager();
@@ -573,6 +691,33 @@ public class VideoModule extends CameraModule
             bottomBarSpec.reviewCallback = mReviewCallback;
         }
 
+        if (mCameraCapabilities != null) {
+            bottomBarSpec.enableWhiteBalance = true;
+            bottomBarSpec.supportedWhiteBalances = mCameraCapabilities.getSupportedWhiteBalance();
+            bottomBarSpec.whiteBalanceSetCallback =
+                    new CameraAppUI.BottomBarUISpec.WhiteBalanceSetCallback() {
+
+                @Override
+                public void setWhiteBalance(String value) {
+                    // TODO Auto-generated method stub
+                    if (mPaused || mCameraSettings == null
+                            || mCameraCapabilities == null) return;
+                    if (DEBUG) Log.i(TAG, "WhiteBalanceSetCallback");
+                    setWhiteBalanceInternal(value);
+                }
+            };
+            if (DEBUG) {
+                Log.i(TAG, "supportedWhiteBalances size = "
+                        + bottomBarSpec.supportedWhiteBalances.size());
+                for (CameraCapabilities.WhiteBalance wb : bottomBarSpec.supportedWhiteBalances) {
+                    Log.i(TAG, "supported wb = " + wb.name());
+                }
+            }
+        }
+
+        bottomBarSpec.enableSelfTimer = true;
+        bottomBarSpec.showSelfTimer = true;
+
         return bottomBarSpec;
     }
 
@@ -590,6 +735,7 @@ public class VideoModule extends CameraModule
         mFocusAreaSupported = mCameraCapabilities.supports(CameraCapabilities.Feature.FOCUS_AREA);
         mMeteringAreaSupported =
                 mCameraCapabilities.supports(CameraCapabilities.Feature.METERING_AREA);
+        mAwbLockSupported = mCameraCapabilities.supports(CameraCapabilities.Feature.AUTO_WHITE_BALANCE_LOCK);
         readVideoPreferences();
         updateDesiredPreviewSize();
         resizeForPreviewAspectRatio();
@@ -599,9 +745,15 @@ public class VideoModule extends CameraModule
         // parameters are up to date.
         mFocusManager.updateCapabilities(mCameraCapabilities);
 
+        // Set a listener which updates camera parameters based
+        // on changed settings.
+        SettingsManager settingsManager = mActivity.getSettingsManager();
+        settingsManager.addListener(this);
+
         startPreview();
         initializeVideoSnapshot();
         mUI.initializeZoom(mCameraSettings, mCameraCapabilities);
+        mAppController.getButtonManager().setCameraCapabilities(mCameraCapabilities);
         initializeControlByIntent();
 
         mHardwareSpec = new HardwareSpecImpl(getCameraProvider(), mCameraCapabilities,
@@ -651,7 +803,21 @@ public class VideoModule extends CameraModule
         return mIsInReviewMode;
     }
 
+    private void checkRecordingTime() {
+        long delta = SystemClock.uptimeMillis() - mRecordingStartTime;
+        Log.i(TAG, "checkRecordingTime startTime = " + mRecordingStartTime + ", delta = " + delta);
+        if (delta < 1000) {
+            try {
+                Thread.sleep(1000 - delta);
+            } catch (Exception e) {
+                Log.e(TAG, "checkRecordingTime error:" + e);
+            }
+        }
+    }
+
     private void onStopVideoRecording() {
+        AudioManager am = (AudioManager) mActivity.getSystemService(Context.AUDIO_SERVICE);
+        am.abandonAudioFocus(null);
         mAppController.getCameraAppUI().setSwipeEnabled(true);
         boolean recordFail = stopVideoRecording();
         if (mIsVideoCaptureIntent) {
@@ -660,6 +826,7 @@ public class VideoModule extends CameraModule
             } else if (!recordFail) {
                 showCaptureResult();
             }
+            mAppController.getCameraAppUI().disableModeOptions();
         } else if (!recordFail){
             // Start capture animation.
             if (!mPaused && ApiHelper.HAS_SURFACE_TEXTURE_RECORDING) {
@@ -668,7 +835,7 @@ public class VideoModule extends CameraModule
                 // back to use SurfaceTexture for preview and we need to stop then start
                 // the preview. This will cause the preview flicker since the preview
                 // will not be continuous for a short period of time.
-                mAppController.startFlashAnimation(false);
+                //mAppController.startFlashAnimation(false);
             }
         }
     }
@@ -685,21 +852,40 @@ public class VideoModule extends CameraModule
 
     @Override
     public void onShutterButtonClick() {
-        if (mSwitchingCamera) {
+        Log.d(TAG, "onShutterButtonClick");
+        if (mSwitchingCamera || !mAppController.getCameraAppUI().isModeCoverHide()) {
+            Log.d(TAG," mSwitchingCamera or isModeCoverHide not record!!!!!");
             return;
         }
         boolean stop = mMediaRecorderRecording;
 
         if (stop) {
+            long delta = SystemClock.uptimeMillis() - mRecordingStartTime;
+            Log.i(TAG, "mRecordingStartTime = " + mRecordingStartTime + ", delta = " + delta);
+            if (delta < 1500) {
+                Log.i(TAG, "recorder duration too short");
+                return;
+            }
             // CameraAppUI mishandles mode option enable/disable
             // for video, override that
             mAppController.getCameraAppUI().enableModeOptions();
             onStopVideoRecording();
         } else {
-            // CameraAppUI mishandles mode option enable/disable
-            // for video, override that
-            mAppController.getCameraAppUI().disableModeOptions();
-            startVideoRecording();
+            int countDownDuration = mActivity.getSettingsManager()
+                .getInteger(SettingsManager.SCOPE_GLOBAL, Keys.KEY_COUNTDOWN_DURATION);
+            mTimerDuration = countDownDuration;
+            if (countDownDuration > 0) {
+                // Start count down.
+                mAppController.getCameraAppUI().transitionToCancel();
+                mAppController.getCameraAppUI().hideModeOptions();
+                mUI.startCountdown(countDownDuration);
+                return;
+            } else {
+                // CameraAppUI mishandles mode option enable/disable
+                // for video, override that
+                mAppController.getCameraAppUI().disableModeOptions();
+                startVideoRecording();
+            }
         }
         mAppController.setShutterEnabled(false);
         if (mCameraSettings != null) {
@@ -937,6 +1123,7 @@ public class VideoModule extends CameraModule
             if (focusMode == CameraCapabilities.FocusMode.CONTINUOUS_PICTURE) {
                 mCameraDevice.cancelAutoFocus();
             }
+            mFocusManager.setAeAwbLock(false); // Unlock AE and AWB.
         }
 
         // This is to notify app controller that preview will start next, so app
@@ -968,10 +1155,16 @@ public class VideoModule extends CameraModule
 
     private void onPreviewStarted() {
         mAppController.setShutterEnabled(true);
+        mAppController.setShutterLongClickEnabled(false);
         mAppController.onPreviewStarted();
         if (mFocusManager != null) {
             mFocusManager.onPreviewStarted();
         }
+        mAppController.getButtonManager().resetModeOptionsButtonScroll();
+        if (mUI.isReviewVisible())
+            mAppController.getCameraAppUI().disableModeOptions();
+        else
+            mAppController.getCameraAppUI().setSwipeEnabled(true);
     }
 
     @Override
@@ -1019,6 +1212,7 @@ public class VideoModule extends CameraModule
             return true;
         }
         if (mMediaRecorderRecording) {
+            checkRecordingTime();
             onStopVideoRecording();
             return true;
         } else {
@@ -1054,9 +1248,9 @@ public class VideoModule extends CameraModule
     @Override
     public boolean onKeyUp(int keyCode, KeyEvent event) {
         switch (keyCode) {
-            case KeyEvent.KEYCODE_CAMERA:
+            /*case KeyEvent.KEYCODE_CAMERA:
                 onShutterButtonClick();
-                return true;
+                return true;*/
             case KeyEvent.KEYCODE_MENU:
                 // Consume menu button presses during capture.
                 return mMediaRecorderRecording;
@@ -1084,6 +1278,16 @@ public class VideoModule extends CameraModule
         mActivity.finish();
     }
 
+    private void cleanupEmptyFile() {
+        if (mVideoFilename != null) {
+            File f = new File(mVideoFilename);
+            if (f.length() == 0 && f.delete()) {
+                Log.v(TAG, "Empty video file deleted: " + mVideoFilename);
+                mVideoFilename = null;
+            }
+        }
+    }
+
     // Prepares media recorder.
     private void initializeRecorder() {
         Log.i(TAG, "initializeRecorder: " + Thread.currentThread());
@@ -1094,11 +1298,11 @@ public class VideoModule extends CameraModule
         }
         Intent intent = mActivity.getIntent();
         Bundle myExtras = intent.getExtras();
-
         long requestedSizeLimit = 0;
         closeVideoFileDescriptor();
         mCurrentVideoUriFromMediaSaved = false;
-        if (mIsVideoCaptureIntent && myExtras != null) {
+        if (mIsVideoCaptureIntent && myExtras != null
+            && myExtras.getParcelable(MediaStore.EXTRA_OUTPUT) != null) {
             Uri saveUri = (Uri) myExtras.getParcelable(MediaStore.EXTRA_OUTPUT);
             if (saveUri != null) {
                 try {
@@ -1127,10 +1331,8 @@ public class VideoModule extends CameraModule
                 Log.e(TAG, ex.toString());
             }
         }
-
         mMediaRecorder = new MediaRecorder();
-        // Unlock the camera object before passing it to media recorder.
-        mCameraDevice.unlock();
+
         // We rely here on the fact that the unlock call above is synchronous
         // and blocks until it occurs in the handler thread. Thereby ensuring
         // that we are up to date with handler requests, and if this proxy had
@@ -1142,7 +1344,8 @@ public class VideoModule extends CameraModule
             Log.w(TAG, "null camera within proxy, not recording");
             return;
         }
-
+        // Unlock the camera object before passing it to media recorder.
+        mCameraDevice.unlock();
         mMediaRecorder.setCamera(camera);
         mMediaRecorder.setAudioSource(MediaRecorder.AudioSource.CAMCORDER);
         mMediaRecorder.setVideoSource(MediaRecorder.VideoSource.CAMERA);
@@ -1152,8 +1355,10 @@ public class VideoModule extends CameraModule
 
         setRecordLocation();
 
-        // Set output file using video Uri.
-        if (mVideoFileDescriptor != null) {
+        // Set output file.
+        // Try Uri in the intent first. If it doesn't exist, use our own
+        // instead.
+        if ((mVideoFileDescriptor != null) && (mCurrentVideoValues != null)) {
             mMediaRecorder.setOutputFile(mVideoFileDescriptor.getFileDescriptor());
         } else {
             releaseMediaRecorder();
@@ -1175,6 +1380,8 @@ public class VideoModule extends CameraModule
             // on the size restriction.
         }
 
+        if (mOrientation == OrientationEventListener.ORIENTATION_UNKNOWN)
+            mOrientation = (360 - mDisplayRotation) % 360;
         int sensorOrientation =
                 mActivity.getCameraProvider().getCharacteristics(mCameraId).getSensorOrientation();
         int deviceOrientation =
@@ -1186,7 +1393,7 @@ public class VideoModule extends CameraModule
         try {
             mMediaRecorder.prepare();
         } catch (IOException e) {
-            Log.e(TAG, "prepare failed", e);
+            Log.e(TAG, "prepare failed for " + mVideoFilename, e);
             releaseMediaRecorder();
             throw new RuntimeException(e);
         }
@@ -1210,10 +1417,13 @@ public class VideoModule extends CameraModule
     private void releaseMediaRecorder() {
         Log.i(TAG, "Releasing media recorder.");
         if (mMediaRecorder != null) {
+            cleanupEmptyFile();
             mMediaRecorder.reset();
             mMediaRecorder.release();
             mMediaRecorder = null;
+            Log.i(TAG, "Released media recorder.");
         }
+        mVideoFilename = null;
     }
 
     private void generateVideoValues() {
@@ -1221,7 +1431,7 @@ public class VideoModule extends CameraModule
         String title = createName(dateTaken);
         // Used when emailing.
         String mime = convertOutputFormatToMimeType(mProfile.fileFormat);
-        mCurrentVideoValues = new ContentValues(9);
+        mCurrentVideoValues = new ContentValues(18);
         mCurrentVideoValues.put(Video.Media.TITLE, title);
         mCurrentVideoValues.put(Video.Media.DISPLAY_NAME, title);
         mCurrentVideoValues.put(Video.Media.DATE_TAKEN, dateTaken);
@@ -1232,6 +1442,9 @@ public class VideoModule extends CameraModule
         mCurrentVideoValues.put(Video.Media.RESOLUTION,
                 Integer.toString(mProfile.videoFrameWidth) + "x" +
                 Integer.toString(mProfile.videoFrameHeight));
+        boolean isPortrait = mActivity.getResources().getConfiguration()
+                .orientation == Configuration.ORIENTATION_PORTRAIT;
+        mCurrentVideoValues.put(Video.Media.TAGS, isPortrait ? "port" : "land");
         mCurrentVideoValues.put(Video.Media.IS_PENDING, 1);
         Location loc = mLocationManager.getCurrentLocation();
         if (loc != null) {
@@ -1422,6 +1635,37 @@ public class VideoModule extends CameraModule
         });
     }
 
+    @Override
+    public void onRemainingSecondsChanged(int remainingSeconds) {
+        if (remainingSeconds == 1) {
+            mCountdownSoundPlayer.play(R.raw.timer_final_second, 0.6f);
+        } else if (remainingSeconds == 2 || remainingSeconds == 3) {
+            mCountdownSoundPlayer.play(R.raw.timer_increment, 0.6f);
+        }
+    }
+
+    @Override
+    public void onCountDownFinished() {
+        mAppController.getCameraAppUI().transitionToCapture();
+        mAppController.getCameraAppUI().showModeOptions();
+        if (mPaused) {
+            return;
+        }
+        // CameraAppUI mishandles mode option enable/disable
+        // for video, override that
+        mAppController.getCameraAppUI().disableModeOptions();
+        startVideoRecording();
+    }
+
+    @Override
+    public void onSettingChanged(SettingsManager settingsManager, String key) {
+        // TODO Auto-generated method stub
+        if (mPaused) return;
+        Log.i(TAG, "onSettingChanged = " + key);
+        if (mCameraDevice != null)
+            mCameraDevice.applySettings(mCameraSettings);
+    }
+
     private Bitmap getVideoThumbnail() {
         Bitmap bitmap = null;
         if (mVideoFileDescriptor != null) {
@@ -1508,8 +1752,7 @@ public class VideoModule extends CameraModule
                 if (mIsVideoCaptureIntent) {
                     // if no file save is needed, we can show the post capture UI now
                     showCaptureResult();
-                }
-                if ((mVideoFileDescriptor != null) && (mCurrentVideoValues != null)) {
+                } else if (mVideoFileDescriptor != null) {
                     saveVideo();
                 }
             }
@@ -1651,13 +1894,15 @@ public class VideoModule extends CameraModule
             mCameraSettings.setPreviewFrameRate(mProfile.videoFrameRate);
         }
 
-        enableTorchMode(Keys.isCameraBackFacing(settingsManager, mAppController.getModuleScope()));
+        enableTorchMode(Keys.isCameraBackFacing(settingsManager, SettingsManager.SCOPE_GLOBAL));
 
         // Set zoom.
         if (mCameraCapabilities.supports(CameraCapabilities.Feature.ZOOM)) {
             mCameraSettings.setZoomRatio(mZoomValue);
         }
         updateFocusParameters();
+
+        updateCameraParametersPreference();
 
         mCameraSettings.setRecordingHintEnabled(true);
 
@@ -1706,7 +1951,9 @@ public class VideoModule extends CameraModule
                 mCameraSettings.setFocusMode(CameraCapabilities.FocusMode.CONTINUOUS_VIDEO);
                 mFocusManager.overrideFocusMode(CameraCapabilities.FocusMode.CONTINUOUS_VIDEO);
             } else {
-                mFocusManager.overrideFocusMode(null);
+                mCameraSettings.setFocusMode(CameraCapabilities.FocusMode.FIXED);
+                mFocusManager.overrideFocusMode(CameraCapabilities.FocusMode.FIXED);
+                //mFocusManager.overrideFocusMode(null);
             }
         } else {
             // FIXME(b/16984793): This is broken. For some reasons, CONTINUOUS_PICTURE is not on
@@ -1723,6 +1970,65 @@ public class VideoModule extends CameraModule
         updateAutoFocusMoveCallback();
     }
 
+    private void updateCameraParametersPreference() {
+        // some monkey tests can get here when shutting the app down
+        // make sure mCameraDevice is still valid, b/17580046
+        if (mCameraDevice == null) {
+            return;
+        }
+        setAutoWhiteBalanceLockIfSupported();
+        updateParametersWhiteBalance();
+    }
+
+    @TargetApi(Build.VERSION_CODES.JELLY_BEAN)
+    private void setAutoWhiteBalanceLockIfSupported() {
+        if (mAwbLockSupported) {
+            mCameraSettings.setAutoWhiteBalanceLock(mFocusManager.getAeAwbLock());
+        }
+    }
+
+    private void updateParametersWhiteBalance() {
+        SettingsManager settingsManager = mActivity.getSettingsManager();
+        CameraCapabilities.Stringifier stringifier = mCameraCapabilities.getStringifier();
+        if (settingsManager.getBoolean(SettingsManager.SCOPE_GLOBAL,
+                                       Keys.KEY_WHITEBALANCE_ENABLED)) {
+            String value = settingsManager.getString(mAppController.getCameraScope(),
+                                                   Keys.KEY_WHITEBALANCE);
+            CameraCapabilities.WhiteBalance wb = stringifier.whiteBalanceFromString(value);
+            if (mCameraCapabilities.supports(wb)) {
+                mCameraSettings.setWhiteBalance(wb);
+            } else {
+                Log.w(TAG, "invalid whitebalance range: " + value);
+            }
+        } else {
+            if (DEBUG) Log.i(TAG, "default WhiteBalance");
+            setWhiteBalanceInternal(stringifier.stringify(CameraCapabilities.WhiteBalance.AUTO));
+        }
+    }
+
+    public void setWhiteBalanceInternal(String value)  {
+        if (DEBUG) Log.i(TAG,"setWhiteBalance = " + value);
+        CameraCapabilities.Stringifier stringifier = mCameraCapabilities.getStringifier();
+        CameraCapabilities.WhiteBalance wb = stringifier.whiteBalanceFromString(value);
+        if (mCameraCapabilities.supports(wb)) {
+            mCameraSettings.setWhiteBalance(wb);
+            SettingsManager settingsManager = mActivity.getSettingsManager();
+            settingsManager.set(mAppController.getCameraScope(),
+                    Keys.KEY_WHITEBALANCE, value);
+        } else {
+            Log.w(TAG, "invalid whitebalance: " + value);
+        }
+    }
+
+    private void cancelCountDown() {
+        if (mUI.isCountingDown()) {
+            // Cancel on-going countdown.
+            mUI.cancelCountDown();
+            mAppController.getCameraAppUI().transitionToCapture();
+            mAppController.getCameraAppUI().showModeOptions();
+        }
+    }
+
     @Override
     public void resume() {
         if (isVideoCaptureIntent()) {
@@ -1730,12 +2036,16 @@ public class VideoModule extends CameraModule
         }
 
         mPaused = false;
+        if(!mSoundplayer){
+            mCountdownSoundPlayer = new SoundPlayer(mAppController.getAndroidContext());
+            mSoundplayer = true;
+        }
         installIntentFilter();
         mAppController.setShutterEnabled(false);
         mZoomValue = 1.0f;
 
         OrientationManager orientationManager = mAppController.getOrientationManager();
-        orientationManager.addOnOrientationChangeListener(this);
+        //orientationManager.addOnOrientationChangeListener(this);
         mUI.onOrientationChanged(orientationManager, orientationManager.getDeviceOrientation());
 
         showVideoSnapshotUI(false);
@@ -1753,19 +2063,27 @@ public class VideoModule extends CameraModule
             // preview area size change later in the initialization.
             mAppController.addPreviewAreaSizeChangedListener(mFocusManager);
         }
+        mAppController.addPreviewAreaSizeChangedListener(mUI);
 
         if (mPreviewing) {
             mOnResumeTime = SystemClock.uptimeMillis();
             mHandler.sendEmptyMessageDelayed(MSG_CHECK_DISPLAY_ROTATION, 100);
         }
         getServices().getMemoryManager().addListener(this);
+
+        mCountdownSoundPlayer.loadSound(R.raw.timer_final_second);
+        mCountdownSoundPlayer.loadSound(R.raw.timer_increment);
     }
 
     @Override
     public void pause() {
         mPaused = true;
-
-        mAppController.getOrientationManager().removeOnOrientationChangeListener(this);
+        // Reset the focus first. Camera CTS does not guarantee that
+        // cancelAutoFocus is allowed after preview stops.
+        if (mCameraDevice != null && mFocusManager != null && !mFocusManager.isFocusCompleted()) {
+            mCameraDevice.cancelAutoFocus();
+        }
+        //mAppController.getOrientationManager().removeOnOrientationChangeListener(this);
 
         if (mFocusManager != null) {
             // If camera is not open when resume is called, focus manager will not
@@ -1776,6 +2094,7 @@ public class VideoModule extends CameraModule
         }
         if (mMediaRecorderRecording) {
             // Camera will be released in onStopVideoRecording.
+            checkRecordingTime();
             onStopVideoRecording();
         } else {
             stopPreview();
@@ -1783,6 +2102,14 @@ public class VideoModule extends CameraModule
             releaseMediaRecorder();
         }
 
+        cancelCountDown();
+        Log.d(TAG,"pause");
+        if(mSoundplayer){
+            mCountdownSoundPlayer.unloadSound(R.raw.timer_final_second);
+            mCountdownSoundPlayer.unloadSound(R.raw.timer_increment);
+            mCountdownSoundPlayer.release();
+            mSoundplayer = false;
+        }
         closeVideoFileDescriptor();
 
         if (mReceiver != null) {
@@ -1798,11 +2125,19 @@ public class VideoModule extends CameraModule
         mPreferenceRead = false;
         getServices().getMemoryManager().removeListener(this);
         mUI.onPause();
+
+        mAppController.removePreviewAreaSizeChangedListener(mUI);
+        SettingsManager settingsManager = mActivity.getSettingsManager();
+        settingsManager.removeListener(this);
     }
 
     @Override
     public void destroy() {
-
+    Log.d(TAG,"destroy");
+        if(mSoundplayer){
+            mCountdownSoundPlayer.release();
+            mSoundplayer = false;
+        }
     }
 
     @Override
@@ -1819,12 +2154,18 @@ public class VideoModule extends CameraModule
         if (mPaused)  {
             return;
         }
+        cancelCountDown();
+        if (!mFocusManager.isFocusCompleted() && mCameraDevice != null) {
+            Log.i(TAG,"cancel autofocus before switch camera");
+            mCameraDevice.cancelAutoFocus();
+        }
+
         SettingsManager settingsManager = mActivity.getSettingsManager();
 
         Log.d(TAG, "Start to switch camera.");
         mCameraId = mPendingSwitchCameraId;
         mPendingSwitchCameraId = -1;
-        settingsManager.set(mAppController.getModuleScope(),
+        settingsManager.set(SettingsManager.SCOPE_GLOBAL,
                             Keys.KEY_CAMERA_ID, mCameraId);
 
         if (mFocusManager != null) {
@@ -1858,7 +2199,8 @@ public class VideoModule extends CameraModule
         if (mCameraSettings == null) {
             return;
         }
-        if (mCameraCapabilities.supports(CameraCapabilities.Feature.VIDEO_SNAPSHOT) &&
+        if ((mCameraCapabilities.supports(CameraCapabilities.Feature.VIDEO_SNAPSHOT)
+                || DebugPropertyHelper.isVideoSnapShotEnabled()) &&
                 !mIsVideoCaptureIntent) {
             if (enabled) {
                 mAppController.startFlashAnimation(false);
@@ -1880,18 +2222,22 @@ public class VideoModule extends CameraModule
         if (mCameraSettings.getCurrentFlashMode() == null) {
             return;
         }
+        boolean previewVisible = (mActivity.getPreviewVisibility()
+                != ModuleController.VISIBILITY_HIDDEN);
 
         SettingsManager settingsManager = mActivity.getSettingsManager();
 
         CameraCapabilities.Stringifier stringifier = mCameraCapabilities.getStringifier();
         CameraCapabilities.FlashMode flashMode;
-        if (enable) {
+        Log.d(TAG, "enableTorchMode enable:" + enable + " , previewVisible:" + previewVisible);
+        if (enable && previewVisible) {
             flashMode = stringifier
                 .flashModeFromString(settingsManager.getString(mAppController.getCameraScope(),
                                                                Keys.KEY_VIDEOCAMERA_FLASH_MODE));
         } else {
             flashMode = CameraCapabilities.FlashMode.OFF;
         }
+        Log.d(TAG, "flashMode:" + flashMode);
         if (mCameraCapabilities.supports(flashMode)) {
             mCameraSettings.setFlashMode(flashMode);
         }
@@ -1913,7 +2259,7 @@ public class VideoModule extends CameraModule
     @Override
     public void onPreviewVisibilityChanged(int visibility) {
         if (mPreviewing) {
-            enableTorchMode(visibility == ModuleController.VISIBILITY_VISIBLE);
+            enableTorchMode(visibility != ModuleController.VISIBILITY_HIDDEN);
         }
     }
 
@@ -2010,8 +2356,10 @@ public class VideoModule extends CameraModule
 
     @Override
     public void cancelAutoFocus() {
+        Log.i(TAG, "cancelAutoFocus");
         if (mCameraDevice != null) {
             mCameraDevice.cancelAutoFocus();
+            updateCameraParametersPreference();
             setFocusParameters();
         }
     }
@@ -2036,6 +2384,48 @@ public class VideoModule extends CameraModule
         if (mCameraDevice != null) {
             updateFocusParameters();
             mCameraDevice.applySettings(mCameraSettings);
+        }
+    }
+
+    @Override
+    public void onShutterButtonLongClickRelease() {
+        // TODO Auto-generated method stub
+    }
+
+    @Override
+    public void onNonDecorWindowSizeChanged() {
+        // TODO Auto-generated method stub
+    }
+
+    private int getAvailableFacingFromCameraId(int cameraId) {
+        try {
+            CameraManager manager = (CameraManager) mActivity.getSystemService(Context.CAMERA_SERVICE);
+            String[] cameraIds = manager.getCameraIdList();
+            if (cameraIds.length > 0) {
+                int id = 0;
+                for (String idStr : cameraIds) {
+                    CameraCharacteristics characteristics = manager.getCameraCharacteristics(idStr);
+                    int mLensFacing = characteristics.get(CameraCharacteristics.LENS_FACING);
+                    id = mLensFacing == CameraCharacteristics.LENS_FACING_BACK ? 0 : 1;
+                    if (id == cameraId) {
+                        return cameraId;
+                    }
+                }
+                try {
+                    id = Integer.valueOf(cameraIds[0]);
+                } catch (NumberFormatException e) {
+                    e.printStackTrace();
+                    return 0;
+                }
+                return id;
+            } else {
+                Log.e(TAG, "No camera found.");
+                return 0;
+            }
+        } catch (CameraAccessException e) {
+            e.printStackTrace();
+            Log.e(TAG, "Find camera facing failed !!!");
+            return 0;
         }
     }
 }

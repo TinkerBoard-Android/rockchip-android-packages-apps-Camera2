@@ -28,7 +28,10 @@ cc_library_shared {
         "-ffast-math",
         "-O3",
         "-funroll-loops",
+    ] + [
+        "-Wall",
         "-Wextra",
+        "-Werror",
     ],
     arch: {
         arm: {
@@ -59,7 +62,10 @@ cc_library_shared {
         "-ffast-math",
         "-O3",
         "-funroll-loops",
+    ] + [
+        "-Wall",
         "-Wextra",
+        "-Werror",
     ],
     arch: {
         arm: {

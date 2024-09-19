@@ -44,9 +44,7 @@ public class FirstRunDialog {
 
     public interface FirstRunDialogListener {
         public void onFirstRunStateReady();
-
         public void onFirstRunDialogCancelled();
-
         public void onCameraAccessException();
     }
 
@@ -85,14 +83,15 @@ public class FirstRunDialog {
 
     /**
      * Constructs a first run dialog.
+     *
      */
     public FirstRunDialog(
-            AppController appController,
-            Context activityContext,
-            ResolutionSetting resolutionSetting,
-            SettingsManager settingManager,
-            OneCameraManager hardwareManager,
-            FirstRunDialogListener listener) {
+          AppController appController,
+          Context activityContext,
+          ResolutionSetting resolutionSetting,
+          SettingsManager settingManager,
+          OneCameraManager hardwareManager,
+          FirstRunDialogListener listener) {
         mAppController = appController;
         mContext = activityContext;
         mResolutionSetting = resolutionSetting;
@@ -211,6 +210,7 @@ public class FirstRunDialog {
     }
 
     private void checkLocationPermission() {
+        new Exception("").printStackTrace();
         if (mContext.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)
                 == PackageManager.PERMISSION_GRANTED || mContext.checkSelfPermission(
                 Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
@@ -224,7 +224,6 @@ public class FirstRunDialog {
                 PERMISSION_REQUEST_CODE);
         mSettingsManager.set(SettingsManager.SCOPE_GLOBAL,
                 Keys.KEY_HAS_SEEN_PERMISSIONS_DIALOGS, true);
-
     }
 
     /**
