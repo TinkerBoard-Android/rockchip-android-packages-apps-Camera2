@@ -384,7 +384,7 @@ public class CameraSettingsActivity extends FragmentActivity {
 
         private void restoreUI() {
             mCameraSound.setChecked(true);
-            mLocation.setChecked(false);
+            mLocation.setChecked(true);
             //mPreviewFullSize.setChecked(DebugPropertyHelper.isPreviewFullSizeOn());
             if (mFaceDetectionSupported && mFaceDetection != null)
                 mFaceDetection.setChecked(true);

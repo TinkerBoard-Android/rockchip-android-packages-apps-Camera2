@@ -235,6 +235,8 @@ public class Keys {
 
         settingsManager.setDefaults(KEY_CAMERA_SOUND, true);
 
+        settingsManager.setDefaults(KEY_RECORD_LOCATION, true);
+
         settingsManager.setDefaults(KEY_WHITEBALANCE,
             context.getString(R.string.pref_camera_whitebalance_default),
             context.getResources().getStringArray(R.array.pref_camera_whitebalance_entry));
@@ -419,7 +421,7 @@ public class Keys {
             settingsManager.setToDefault(SettingsManager.SCOPE_GLOBAL, KEY_SMILE_SHUTTER_ON);
 
         if (settingsManager.isSet(SettingsManager.SCOPE_GLOBAL, KEY_RECORD_LOCATION))
-            settingsManager.set(SettingsManager.SCOPE_GLOBAL, KEY_RECORD_LOCATION, false);
+            settingsManager.setToDefault(SettingsManager.SCOPE_GLOBAL, KEY_RECORD_LOCATION);
 
         if (settingsManager.isSet(SettingsManager.SCOPE_GLOBAL, KEY_PREVIEW_FULL_SIZE_ENABLE))
             settingsManager.setToDefault(SettingsManager.SCOPE_GLOBAL, KEY_PREVIEW_FULL_SIZE_ENABLE);
