@@ -433,21 +433,22 @@ public class CameraFilmstripDataAdapter implements LocalFilmstripDataAdapter {
                     lastPhotoId = firstPhotoData.getContentId();
                 }
             }
-
-            if (photoData != null) {
-                Log.v(TAG, "retrieved photo metadata, number of items: " + photoData.size());
-                l.addAll(photoData);
+            synchronized (l) {
+                if (photoData != null) {
+                    Log.v(TAG, "retrieved photo metadata, number of items: " + photoData.size());
+                    l.addAll(photoData);
+                }
+                if (videoData != null) {
+                    Log.v(TAG, "retrieved video metadata, number of items: " + videoData.size());
+                    l.addAll(videoData);
+                }
+                Log.v(TAG, "sorting video/photo metadata");
+                // Photos should be sorted within photo/video by ID, which in most
+                // cases should correlate well to the date taken/modified. This sort
+                // operation makes all photos/videos sorted by date in one list.
+                l.sort(new NewestFirstComparator(new Date()));
+                Log.v(TAG, "sorted video/photo metadata");
             }
-            if (videoData != null) {
-                Log.v(TAG, "retrieved video metadata, number of items: " + videoData.size());
-                l.addAll(videoData);
-            }
-            Log.v(TAG, "sorting video/photo metadata");
-            // Photos should be sorted within photo/video by ID, which in most
-            // cases should correlate well to the date taken/modified. This sort
-            // operation makes all photos/videos sorted by date in one list.
-            l.sort(new NewestFirstComparator(new Date()));
-            Log.v(TAG, "sorted video/photo metadata");
 
             // Load enough metadata so it's already loaded when we open the filmstrip.
             for (int i = 0; i < MAX_METADATA && i < l.size(); i++) {
