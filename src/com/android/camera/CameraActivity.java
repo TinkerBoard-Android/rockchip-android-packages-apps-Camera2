@@ -72,6 +72,8 @@ import android.view.View.OnSystemUiVisibilityChangeListener;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.ShareActionProvider;
@@ -2352,7 +2354,24 @@ public class CameraActivity extends QuickActivity
         mMainHandler.postDelayed(mScreenBrightAdjust, 100);
 
         // Lights-out mode at all times.
-        final View rootView = findViewById(R.id.activity_root_view);
+        final View rootLayout = findViewById(R.id.activity_root_view);
+        rootLayout.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override
+            public WindowInsets onApplyWindowInsets(View view, WindowInsets insets) {
+                int navBarBottom = insets.getInsets(WindowInsets.Type.navigationBars()).bottom;
+                int navBarLeft = insets.getInsets(WindowInsets.Type.navigationBars()).left;
+                int navBarRight = insets.getInsets(WindowInsets.Type.navigationBars()).right;
+
+                ViewGroup.MarginLayoutParams params =
+                        (ViewGroup.MarginLayoutParams) view.getLayoutParams();
+                params.bottomMargin = navBarBottom;
+                params.leftMargin = navBarLeft;
+                params.rightMargin = navBarRight;
+                view.setLayoutParams(params);
+
+                return WindowInsets.CONSUMED;
+            }
+        });
         mLightsOutRunnable.run();
         getWindow().getDecorView().setOnSystemUiVisibilityChangeListener(
               new OnSystemUiVisibilityChangeListener() {
