@@ -294,6 +294,9 @@ public class CameraFilmstripDataAdapter implements LocalFilmstripDataAdapter {
         if (mListener != null) {
             mListener.onFilmstripItemLoaded();
         }
+
+        if (mFilmstripItemListener != null)
+            mFilmstripItemListener.onFilmstripItemLoaded();
     }
 
     @Override

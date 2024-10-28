@@ -26,6 +26,21 @@
 
           <include layout="@layout/camera" />
           <include layout="@layout/camera_filmstrip" />
+          <LinearLayout
+               android:layout_width="match_parent"
+               android:layout_height="match_parent"
+               android:background="@android:color/transparent"
+               android:orientation="vertical">
+               <FrameLayout
+                    android:id="@+id/options_fragment"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content" />
+
+               <FrameLayout
+                    android:id="@+id/camera_settings_fragment"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" />
+          </LinearLayout>
           <com.android.camera.ui.ModeTransitionView
                android:id="@+id/mode_transition_view"
                android:visibility="gone"

@@ -72,6 +72,7 @@ import com.android.camera.one.OneCameraManager;
 import com.android.camera.one.OneCameraModule;
 import com.android.camera.one.OneCameraOpener;
 import com.android.camera.one.config.OneCameraFeatureConfig;
+import com.android.camera.one.v2.photo.ImageQuality;
 import com.android.camera.one.v2.photo.ImageRotationCalculator;
 import com.android.camera.one.v2.photo.ImageRotationCalculatorImpl;
 import com.android.camera.remote.RemoteCameraModule;
@@ -103,6 +104,8 @@ import java.util.concurrent.ScheduledFuture;
 import android.hardware.Camera.CameraInfo;
 import android.provider.MediaStore;
 
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import android.util.ArraySet;
@@ -187,6 +190,7 @@ public class CaptureModule extends CameraModule implements
     private ScheduledFuture mOnCameraAccessFuture;
     private CameraActivity mCameraActivity;
     private CaptureSession mSession;
+	private boolean mReadyForCapture = false;
 
     /** The listener to listen events from the CaptureModuleUI. */
     private final CaptureModuleUI.CaptureModuleUIListener mUIListener =
@@ -519,7 +523,7 @@ public class CaptureModule extends CameraModule implements
 
     @Override
     public void onShutterButtonClick() {
-        if (mCamera == null || mPaused) {
+        if (mCamera == null || mPaused || !mReadyForCapture) {
             return;
         }
         Log.d(TAG, "onShutterButtonClick");
@@ -1004,7 +1008,11 @@ public class CaptureModule extends CameraModule implements
             case KeyEvent.KEYCODE_VOLUME_UP:
             case KeyEvent.KEYCODE_VOLUME_DOWN:
                 // Prevent default.
-                return true;
+                boolean keyCodeVolumeTakePictureEnable = mSettingsManager
+                    .getBoolean(SettingsManager.SCOPE_GLOBAL, Keys.KEY_KEYCODE_VOLUME_TAKE_PICTURE);
+                if (keyCodeVolumeTakePictureEnable) {
+                    return true;
+                }
         }
         return false;
     }
@@ -1014,7 +1022,11 @@ public class CaptureModule extends CameraModule implements
         switch (keyCode) {
             case KeyEvent.KEYCODE_VOLUME_UP:
             case KeyEvent.KEYCODE_VOLUME_DOWN:
-                onShutterButtonClick();
+                boolean keyCodeVolumeTakePictureEnable = mSettingsManager
+                    .getBoolean(SettingsManager.SCOPE_GLOBAL, Keys.KEY_KEYCODE_VOLUME_TAKE_PICTURE);
+                if (keyCodeVolumeTakePictureEnable) {
+                    onShutterButtonClick();
+                }
                 return true;
         }
         return false;
@@ -1141,10 +1153,29 @@ public class CaptureModule extends CameraModule implements
 
     @Override
     public void onReadyStateChanged(boolean readyForCapture) {
-        if (readyForCapture) {
-            mAppController.getCameraAppUI().enableModeOptions();
+        if(!mAppController.isPaused()) {
+            mReadyForCapture = readyForCapture;
+            if (readyForCapture) {
+                mAppController.getCameraAppUI().enableModeOptions();
+                ButtonManager buttonManager = mAppController.getButtonManager();
+                buttonManager.enableCameraButton();
+                buttonManager.enableButton(ButtonManager.BUTTON_FLASH);
+                buttonManager.enableButton(ButtonManager.BUTTON_NEW_WB);
+            } else {
+                ButtonManager buttonManager = mAppController.getButtonManager();
+                buttonManager.disableCameraButtonAndBlock();
+                buttonManager.disableButton(ButtonManager.BUTTON_FLASH);
+                buttonManager.disableButton(ButtonManager.BUTTON_NEW_WB);
+            }
+            if (mAppController.getCameraAppUI().getIsNullRoundedThumbnailView())
+                mAppController.getCameraAppUI().setRoundedThumbnailViewClickable(readyForCapture);
+            mAppController.getCameraAppUI().setNewWheelViewEnabled(readyForCapture);
+            mAppController.getCameraAppUI().setSettingsButtonClickable(readyForCapture);
+            if (readyForCapture) {
+                mAppController.getCameraAppUI().animateBottomBarToLoadingStop();
+            }
+            mAppController.setShutterEnabled(readyForCapture);
         }
-        mAppController.setShutterEnabled(readyForCapture);
     }
 
     @Override
@@ -1522,6 +1553,8 @@ public class CaptureModule extends CameraModule implements
         ImageRotationCalculator imageRotationCalculator = ImageRotationCalculatorImpl
                 .from(mAppController.getOrientationManager(), mCameraCharacteristics);
 
+        ImageQuality imageQuality = new ImageQuality(mSettingsManager);
+
         // Only enable GCam on the back camera
         boolean useHdr = mHdrPlusEnabled && mCameraFacing == Facing.BACK;
         CameraId cameraId = mOneCameraManager.findFirstCameraFacing(mCameraFacing);
@@ -1544,7 +1577,7 @@ public class CaptureModule extends CameraModule implements
         }
 
         mOneCameraOpener.open(cameraId, captureSetting, mCameraHandler, mainThread,
-              imageRotationCalculator, mBurstController, mSoundPlayer,
+              imageRotationCalculator, imageQuality, mBurstController, mSoundPlayer,
               new OpenCallback() {
                   @Override
                   public void onFailure() {
@@ -1736,9 +1769,43 @@ public class CaptureModule extends CameraModule implements
             return;
         }
         Log.d(TAG, "switchCamera");
+        mReadyForCapture = false;
+        mAppController.getCameraAppUI().setNewWheelViewEnabled(false);
         cancelCountDown();
-        mAppController.freezeScreenUntilPreviewReady();
-        initSurfaceTextureConsumer();
+        //mAppController.freezeScreenUntilPreviewReady();
+        mAppController.setVisibleModeTransitionView();
+        CompletableFuture<Void> future_freezeBlurScreenUntilPreviewReady = CompletableFuture.runAsync(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    Log.d(TAG, "freezeBlurScreenUntilPreviewReady");
+                    mAppController.freezeBlurScreenUntilPreviewReady();
+                } catch (Exception e) {
+                    e.printStackTrace();
+                }
+            }
+        });
+        CompletableFuture<Void> future_initSurfaceTextureConsumer = CompletableFuture.runAsync(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    Log.d(TAG, "initSurfaceTextureConsumer");
+                    initSurfaceTextureConsumer();
+                } catch (Exception e) {
+                    e.printStackTrace();
+                }
+            }
+        });
+        // The future will not be completed until both CompleteableFuture are completed
+        CompletableFuture<Void> future = CompletableFuture.allOf(future_freezeBlurScreenUntilPreviewReady,
+                future_initSurfaceTextureConsumer);
+        try {
+            future.get();
+        } catch (InterruptedException e) {
+            e.printStackTrace();
+        } catch (ExecutionException e) {
+            e.printStackTrace();
+        }
     }
 
     /**

@@ -62,11 +62,12 @@
     <color name="bottombar_pressed">#262626</color>
     <color name="mode_options_background">#4C000000</color>
 
-    <color name="camera_gray_background">#1b1b1b</color>
+    <color name="camera_gray_background">#AF000000</color>
+    <color name="bottombar_background">#b3000000</color>
 
     <color name="indicators_background_color">#4c000000</color>
 
-    <color name="grid_line">#33FFFFFF</color>
+    <color name="grid_line">#FFFFFFFF</color>
     <color name="focus_outer_ring_color">#4CFFFFFF</color>
     <color name="fullscreen_dialog_background_color">@color/main_color_global</color>
     <color name="dialog_button_color">#FF76A7F9</color>
@@ -79,7 +80,7 @@
     <color name="blue_button_text_color">#00838F</color>
 
     <color name="settings_title_color">#ff009688</color>
-    <color name="settings_background_color">#ffe1e1e0</color>
+    <color name="settings_background_color">#CC000000</color>
     <color name="ic_launcher_background">#4285f4</color>
     <!-- QR code scanner colors -->
     <color name="qr_corner_line_color">#FFDADCE0</color>
@@ -91,4 +92,14 @@
     <color name="qr_action_button_background_color">#FF654321</color>
     <color name="qr_action_button_text_color">#FFFFFFFF</color>
     <!-- End of QR code scanner colors -->
+    <color name="colorPrimary">#3F51B5</color>
+    <color name="colorPrimaryDark">#303F9F</color>
+    <color name="colorAccent">#FF4081</color>
+    <color name="black">#000000</color>
+    <color name="white">#ffffff</color>
+    <color name="stroke">#cac7c7</color>
+    <color name="blue_text">#0c91f7</color>
+    <color name="gray_text">#ff272726</color>
+    <color name="lable_blue">#3DB0FD</color>
+    <color name="translucent">#00000000</color>
 </resources>

@@ -74,6 +74,7 @@ public class Keys {
     public static final String KEY_EXPOSURE_COMPENSATION_ENABLED =
             "pref_camera_exposure_compensation_key";
 
+	public static final String KEY_CAPTURE_QUALITY = "pref_capture_quality_key";
     /**
      * Whether the user has chosen an aspect ratio on the first run dialog.
      */
@@ -117,6 +118,13 @@ public class Keys {
     public static final String KEY_MEDIA_SAVE_PATH = "pref_media_save_path_key";
 
     public static final String KEY_HAS_SEEN_PERMISSIONS_DIALOGS = "pref_has_seen_permissions_dialogs";
+
+    public static final String KEY_KEYCODE_VOLUME_TAKE_PICTURE = "pref_keycode_volume_take_picture";
+    public static final String KEY_SETTING_EXIT = "pref_setting_exit";
+    public static final String KEY_NEW_PICTURE_SIZE_BACK = "pref_new_camera_picturesize_back_key";
+    public static final String KEY_NEW_PICTURE_SIZE_FRONT = "pref_new_camera_picturesize_front_key";
+    public static final String KEY_NEW_VIDEO_QUALITY_BACK = "pref_new_video_quality_back_key";
+    public static final String KEY_NEW_VIDEO_QUALITY_FRONT = "pref_new_video_quality_front_key";
 
     /**
      * Set some number of defaults for the defined keys.
@@ -224,6 +232,10 @@ public class Keys {
 
         settingsManager.setDefaults(KEY_CAMERA_GRID_LINES, false);
 
+		settingsManager.setDefaults(KEY_CAPTURE_QUALITY,
+                context.getString(R.string.pref_capture_quality_large),
+                context.getResources().getStringArray(
+                        R.array.pref_capture_quality_entryvalues));
         settingsManager.setDefaults(KEY_SHOULD_SHOW_REFOCUS_VIEWER_CLING, true);
 
         settingsManager.setDefaults(KEY_HDR_PLUS_FLASH_MODE,
@@ -290,6 +302,7 @@ public class Keys {
         }
 
         settingsManager.setDefaults(KEY_3DNR_ON, false);
+        settingsManager.setDefaults(KEY_KEYCODE_VOLUME_TAKE_PICTURE, true);
     }
 
     /**
@@ -391,6 +404,10 @@ public class Keys {
             settingsManager.setToDefault(SettingsManager.SCOPE_GLOBAL,
                 KEY_CAMERA_GRID_LINES);
 
+		if (settingsManager.isSet(SettingsManager.SCOPE_GLOBAL, KEY_CAPTURE_QUALITY))
+            settingsManager.setToDefault(SettingsManager.SCOPE_GLOBAL,
+                    KEY_CAPTURE_QUALITY);
+
         if (settingsManager.isSet(SettingsManager.SCOPE_GLOBAL, KEY_SHOULD_SHOW_REFOCUS_VIEWER_CLING))
             settingsManager.setToDefault(SettingsManager.SCOPE_GLOBAL,
                 KEY_SHOULD_SHOW_REFOCUS_VIEWER_CLING);
@@ -444,6 +461,9 @@ public class Keys {
         if (settingsManager.isSet(SettingsManager.SCOPE_GLOBAL, KEY_3DNR_ON))
             settingsManager.setToDefault(SettingsManager.SCOPE_GLOBAL,
                     KEY_3DNR_ON);
+        if (settingsManager.isSet(SettingsManager.SCOPE_GLOBAL, KEY_KEYCODE_VOLUME_TAKE_PICTURE))
+            settingsManager.setToDefault(SettingsManager.SCOPE_GLOBAL,
+                    KEY_KEYCODE_VOLUME_TAKE_PICTURE);
     }
 
     /** Helper functions for some defined keys. */

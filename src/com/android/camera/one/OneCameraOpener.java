@@ -25,6 +25,7 @@ import com.android.camera.burst.BurstFacade;
 import com.android.camera.device.CameraId;
 import com.android.camera.one.OneCamera.OpenCallback;
 import com.android.camera.one.v2.photo.ImageRotationCalculator;
+import com.android.camera.one.v2.photo.ImageQuality;
 
 /**
  * The camera manager is responsible for instantiating {@link OneCamera}
@@ -58,6 +59,7 @@ public interface OneCameraOpener {
             Handler handler,
             MainThread mainThread,
             ImageRotationCalculator imageRotationCalculator,
+            ImageQuality imageQuality,
             BurstFacade burstController,
             SoundPlayer soundPlayer,
             OpenCallback openCallback,

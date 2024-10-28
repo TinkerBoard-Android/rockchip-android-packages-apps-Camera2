@@ -42,6 +42,7 @@ import com.android.camera.one.OneCameraCaptureSetting;
 import com.android.camera.one.OneCameraCharacteristics;
 import com.android.camera.one.v2.photo.ImageRotationCalculator;
 import com.android.camera.one.v2.photo.ImageRotationCalculatorImpl;
+import com.android.camera.one.v2.photo.ImageQuality;
 import com.android.camera.settings.Keys;
 import com.android.camera.settings.SettingsManager;
 import com.android.camera.util.Size;
@@ -211,6 +212,7 @@ public final class StateOpeningCamera extends StateImpl {
 
         final ImageRotationCalculator imageRotationCalculator = ImageRotationCalculatorImpl.from(
                 mResourceConstructed.get().getOrientationManager(), mCameraCharacteristics);
+        final ImageQuality imageQuality = new ImageQuality(mResourceConstructed.get().getSettingsManager());
 
         mResourceConstructed.get().getOneCameraOpener().open(
                 mCameraId,
@@ -218,6 +220,7 @@ public final class StateOpeningCamera extends StateImpl {
                 mResourceConstructed.get().getCameraHandler(),
                 mResourceConstructed.get().getMainThread(),
                 imageRotationCalculator,
+                imageQuality,
                 mResourceConstructed.get().getBurstFacade(),
                 mResourceConstructed.get().getSoundPlayer(),
                 mCameraOpenCallback,
@@ -289,17 +292,6 @@ public final class StateOpeningCamera extends StateImpl {
         bottomBarSpec.showSelfTimer = true;
         /** Flash button UI spec. */
         bottomBarSpec.enableFlash = mCameraCharacteristics.isFlashSupported();
-
-        bottomBarSpec.enableWhiteBalance = mCameraCharacteristics.isWhiteBalanceSupported();
-        bottomBarSpec.supportedWhiteBalances = mCameraCharacteristics.getSupportedWhiteBalances();
-        bottomBarSpec.whiteBalanceSetCallback =
-            new CameraAppUI.BottomBarUISpec.WhiteBalanceSetCallback() {
-                @Override
-                public void setWhiteBalance(String value) {
-                    mResourceConstructed.get().getSettingsManager().set(
-                            mCameraSettingsScope, Keys.KEY_WHITEBALANCE, value);
-            }
-        };
 
         /** Setup exposure compensation */
         bottomBarSpec.isExposureCompensationSupported = mCameraCharacteristics

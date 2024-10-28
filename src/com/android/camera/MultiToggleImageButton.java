@@ -32,6 +32,8 @@ import android.view.View;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 
+import com.android.camera.debug.Log;
+import com.android.camera.debug.Log.Tag;
 import com.android.camera.util.CameraUtil;
 import com.android.camera.util.Gusterpolator;
 import com.android.camera2.R;
@@ -47,6 +49,7 @@ import com.android.camera2.R;
  * State wraps back to 0 on user touch when button is already at n-1 state.
  */
 public class MultiToggleImageButton extends ImageButton {
+    private static final Tag TAG = new Tag("MultiToggleImageButton");
     /*
      * Listener interface for button state changes.
      */
@@ -104,6 +107,10 @@ public class MultiToggleImageButton extends ImageButton {
     public void setOnStateChangeListener(OnStateChangeListener onStateChangeListener) {
         mOnStateChangeListener = onStateChangeListener;
         mStateChanging = false;
+    }
+
+    public OnStateChangeListener getOnStateChangeListener() {
+        return mOnStateChangeListener;
     }
 
     /**
@@ -196,7 +203,7 @@ public class MultiToggleImageButton extends ImageButton {
 
                     mAnimator.setFloatValues(-offset, 0.0f);
                     AnimatorSet s = new AnimatorSet();
-                    s.play(mAnimator);
+                    //s.play(mAnimator);
                     s.addListener(new AnimatorListenerAdapter() {
                         @Override
                         public void onAnimationStart(Animator animation) {
@@ -234,12 +241,14 @@ public class MultiToggleImageButton extends ImageButton {
     }
 
     private void setStateInternal(int state, boolean callListener) {
+        if (state < 0 || state >= mImageIds.length) return;
+        if (state < 0 || state >= mDescIds.length) return;
         mState = state;
-        if (mImageIds != null) {
+        if (mImageIds != null && mState >= 0 && mState < mImageIds.length) {
             setImageByState(mState);
         }
 
-        if (mDescIds != null) {
+        if (mDescIds != null && mState >= 0 && mState < mDescIds.length) {
             String oldContentDescription = String.valueOf(getContentDescription());
             String newContentDescription = getResources().getString(mDescIds[mState]);
             if (oldContentDescription != null && !oldContentDescription.isEmpty()

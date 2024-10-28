@@ -205,8 +205,8 @@
     <string name="accessibility_mode_list_hidden" msgid="3743267380450401866">"模式列表已关闭"</string>
     <string name="accessibility_mode_list_shown" msgid="5284322142734069179">"模式列表已打开"</string>
     <string name="media_accessibility_peek" msgid="234540330161031946">"已拍摄"</string>
-    <string name="photo_accessibility_peek" msgid="5934133371001677250">"已拍摄照片"</string>
-    <string name="video_accessibility_peek" msgid="7845916149291383132">"已拍摄视频"</string>
+    <string name="photo_accessibility_peek" msgid="5934133371001677250">"拍照"</string>
+    <string name="video_accessibility_peek" msgid="7845916149291383132">"录像"</string>
     <string name="accessibility_unlock_to_camera" msgid="1251880974313179442">"解锁设备并打开完整相机应用"</string>
     <string name="media_date_content_description" msgid="2155634843596817141">"媒体内容拍摄时间：%s"</string>
     <string name="photo_date_content_description" msgid="5705865897898465619">"照片拍摄时间：%s"</string>
@@ -452,4 +452,16 @@
     <string name="toast_scan_error">扫描失败</string>
     <string name="toast_config_camera_failed">配置相机失败</string>
     <string name="toast_no_back_camera">没有检测到后置摄像头</string>
+
+    <string name="pref_camera_grid_lines_title">网格线</string>
+    <string name="pref_camera_captrue_mirror_title">自拍镜像</string>
+    <string name="pref_capture_quality_large">精细</string>
+    <string name="pref_capture_quality_medium">中等</string>
+    <string name="pref_capture_quality_small">偏低</string>
+    <string name="pref_camera_captrue_quality_title">拍照质量</string>
+    <string name="pref_volume_take_picture_title">按下音量键拍照</string>
+    <string name="setting_back_camera_photo_resolution_title">后摄拍照分辨率</string>
+    <string name="setting_front_camera_photo_resolution_title">前摄拍照分辨率</string>
+    <string name="setting_back_camera_video_resolution_title">后摄录像分辨率</string>
+    <string name="setting_front_camera_video_resolution_title">前摄录像分辨率</string>
 </resources>

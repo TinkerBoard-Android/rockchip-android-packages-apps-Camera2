@@ -39,6 +39,7 @@ import com.android.camera.one.v2.imagesaver.ImageSaver;
 import com.android.camera.one.v2.imagesaver.JpegImageBackendImageSaver;
 import com.android.camera.one.v2.imagesaver.YuvImageBackendImageSaver;
 import com.android.camera.one.v2.photo.ImageRotationCalculator;
+import com.android.camera.one.v2.photo.ImageQuality;
 import com.android.camera.processing.ProcessingServiceManager;
 import com.android.camera.processing.imagebackend.ImageBackend;
 
@@ -54,6 +55,7 @@ public class OneCameraCreator {
             Context context,
             MainThread mainThread,
             ImageRotationCalculator imageRotationCalculator,
+            ImageQuality imageQuality,
             BurstFacade burstController,
             SoundPlayer soundPlayer,
             FatalErrorHandler fatalErrorHandler) throws OneCameraAccessException {
@@ -84,7 +86,7 @@ public class OneCameraCreator {
                 // #createOneCamera below - otherwise they use the same OneCamera and image backend.
                 cameraFactory = new SimpleOneCameraFactory(ImageFormat.JPEG,
                         featureConfig.getMaxAllowedImageReaderCount(),
-                        imageRotationCalculator);
+                        imageRotationCalculator, imageQuality);
                 configuration = pictureSizeCalculator.computeConfiguration(
                         captureSetting.getCaptureSize(),
                         ImageFormat.JPEG);
@@ -95,7 +97,7 @@ public class OneCameraCreator {
                 // Same as above, but we're using YUV images.
                 cameraFactory = new SimpleOneCameraFactory(ImageFormat.YUV_420_888,
                         featureConfig.getMaxAllowedImageReaderCount(),
-                        imageRotationCalculator);
+                        imageRotationCalculator, imageQuality);
                 configuration = pictureSizeCalculator.computeConfiguration(
                         captureSetting.getCaptureSize(),
                         ImageFormat.YUV_420_888);

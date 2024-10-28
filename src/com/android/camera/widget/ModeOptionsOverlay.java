@@ -124,6 +124,7 @@ public class ModeOptionsOverlay extends FrameLayout
             }
         });
         mModeOptions.setViewToShowHide(mModeOptionsToggle);
+        mModeOptionsToggle.setVisibility(View.GONE);
 
         mModeOptionsScreenEffects = (ModeOptionsScreenEffects) findViewById(R.id.mode_options_screen);
         mModeOptions.setScreenEffectsView(mModeOptionsScreenEffects);

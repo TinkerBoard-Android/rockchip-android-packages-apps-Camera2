@@ -31,6 +31,7 @@ import android.widget.LinearLayout;
 import com.android.camera.app.AppController;
 import com.android.camera.app.CameraAppUI;
 import com.android.camera.debug.Log;
+import com.android.camera.debug.Log.Tag;
 import com.android.camera.settings.Keys;
 import com.android.camera.settings.SettingsManager;
 import com.android.camera.ui.AverageRadioOptions;
@@ -47,6 +48,7 @@ import com.android.camera2.R;
  * {@link #android.widget.ImageButton}s.
  */
 public class ButtonManager implements SettingsManager.OnSettingChangedListener {
+    private static final Tag TAG = new Tag("ButtonManager");
     public static final int BUTTON_FLASH = 0;
     public static final int BUTTON_TORCH = 1;
     public static final int BUTTON_HDR_PLUS_FLASH = 2;
@@ -66,6 +68,7 @@ public class ButtonManager implements SettingsManager.OnSettingChangedListener {
     public static final int BUTTON_ZSL = 16;
     public static final int BUTTON_SMILE_SHUTTER = 17;
     public static final int BUTTON_3DNR = 18;
+	public static final int BUTTON_NEW_WB = 19;
 
     /** For two state MultiToggleImageButtons, the off index. */
     public static final int OFF = 0;
@@ -86,6 +89,7 @@ public class ButtonManager implements SettingsManager.OnSettingChangedListener {
     private MultiToggleImageButton mButtonZsl;
     private MultiToggleImageButton mButtonSmileShutter;
     private MultiToggleImageButton mButton3dnr;
+	private MultiToggleImageButton mButtonNewWb;
 
     /** Intent UI buttons. */
     private ImageButton mButtonCancel;
@@ -265,6 +269,8 @@ public class ButtonManager implements SettingsManager.OnSettingChangedListener {
             = (MultiToggleImageButton) root.findViewById(R.id.smile_shutter_toggle_button);
         mButton3dnr
             = (MultiToggleImageButton) root.findViewById(R.id.threednr_toggle_button);
+        mButtonNewWb
+            = (MultiToggleImageButton) root.findViewById(R.id.wb_toggle_button);
 
         mButtonExposureCompensation =
             (ImageButton) root.findViewById(R.id.exposure_button);
@@ -381,6 +387,9 @@ public class ButtonManager implements SettingsManager.OnSettingChangedListener {
             button = getButtonOrError(BUTTON_COUNTDOWN);
         } else if (key.equals(Keys.KEY_WHITEBALANCE)) {
             updateWhiteBalanceButtons();
+            index = mSettingsManager.getIndexOfCurrentValue(mAppController.getCameraScope(),
+                                                            Keys.KEY_WHITEBALANCE);
+            button = getButtonOrError(BUTTON_NEW_WB);
         } else if (key.equals(Keys.KEY_SCENE_MODE)) {
             updateSceneButtons();
         } else if (key.equals(Keys.KEY_COLOR_EFFECT)) {
@@ -486,6 +495,11 @@ public class ButtonManager implements SettingsManager.OnSettingChangedListener {
                     throw new IllegalAccessError("3dnr button could not be found.");
                 }
                 return mButton3dnr;
+            case BUTTON_NEW_WB:
+                if (mButtonNewWb == null) {
+                    throw new IllegalAccessError("wb button could not be found.");
+                }
+                return mButtonNewWb;
             default:
                 throw new IllegalArgumentException("button not known by id=" + buttonId);
         }
@@ -563,7 +577,13 @@ public class ButtonManager implements SettingsManager.OnSettingChangedListener {
      * @param preCb The callback to be executed before the button state change.
      */
     public void initializeButton(int buttonId, ButtonCallback cb, ButtonCallback preCb) {
-        MultiToggleImageButton button = getButtonOrError(buttonId);
+        MultiToggleImageButton button = null;
+        try {
+            button = getButtonOrError(buttonId);
+        } catch (Exception e) {
+            Log.e(TAG, "getButtonOrError:" + e);
+        }
+        if (button == null) return;
         switch (buttonId) {
             case BUTTON_FLASH:
                 initializeFlashButton(button, cb, preCb, R.array.camera_flashmode_icons);
@@ -597,6 +617,9 @@ public class ButtonManager implements SettingsManager.OnSettingChangedListener {
                 break;
             case BUTTON_3DNR:
                 initialize3dnrButton(button, cb, R.array.threednr_icons);
+                break;
+            case BUTTON_NEW_WB:
+                initializeWBButton(button, cb, preCb, R.array.camera_wb_icons);
                 break;
             default:
                 throw new IllegalArgumentException("button not known by id=" + buttonId);
@@ -1281,6 +1304,31 @@ public class ButtonManager implements SettingsManager.OnSettingChangedListener {
         });
     }
 
+    private void initializeWBButton(MultiToggleImageButton button,
+            final ButtonCallback cb, final ButtonCallback preCb, int resIdImages) {
+        if (resIdImages > 0) {
+            button.overrideImageIds(resIdImages);
+        }
+        button.overrideContentDescriptions(R.array.camera_wb_descriptions);
+
+        int index = mSettingsManager.getIndexOfCurrentValue(mAppController.getCameraScope(),
+                Keys.KEY_WHITEBALANCE);
+        button.setState(index >= 0 ? index : 0, false);
+
+        setPreChangeCallback(button, preCb);
+
+        button.setOnStateChangeListener(new MultiToggleImageButton.OnStateChangeListener() {
+            @Override
+            public void stateChanged(View view, int state) {
+                mSettingsManager.setValueByIndex(mAppController.getCameraScope(),
+                        Keys.KEY_WHITEBALANCE, state);
+                if (cb != null) {
+                    cb.onStateChanged(state);
+                }
+            }
+        });
+    }
+
     /**
      * Initialize video torch button
      */
@@ -1342,15 +1390,14 @@ public class ButtonManager implements SettingsManager.OnSettingChangedListener {
     /**
      * Initialize a camera button.
      */
-    private void initializeCameraButton(final MultiToggleImageButton button,
+    private void initializeCameraButton(MultiToggleImageButton button,
             final ButtonCallback cb, final ButtonCallback preCb, int resIdImages) {
-
         if (resIdImages > 0) {
             button.overrideImageIds(resIdImages);
         }
 
         int index = mSettingsManager.getIndexOfCurrentValue(SettingsManager.SCOPE_GLOBAL,
-                                                            Keys.KEY_CAMERA_ID);
+                Keys.KEY_CAMERA_ID);
         button.setState(index >= 0 ? index : 0, false);
 
         setPreChangeCallback(button, preCb);
@@ -1359,7 +1406,7 @@ public class ButtonManager implements SettingsManager.OnSettingChangedListener {
             @Override
             public void stateChanged(View view, int state) {
                 mSettingsManager.setValueByIndex(SettingsManager.SCOPE_GLOBAL,
-                                                 Keys.KEY_CAMERA_ID, state);
+                        Keys.KEY_CAMERA_ID, state);
                 int cameraId = mSettingsManager.getInteger(SettingsManager.SCOPE_GLOBAL,
                                                            Keys.KEY_CAMERA_ID);
                 // This is a quick fix for ISE in Gcam module which can be

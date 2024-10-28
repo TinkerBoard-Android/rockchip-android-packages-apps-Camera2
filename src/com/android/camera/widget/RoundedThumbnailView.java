@@ -315,8 +315,8 @@ public class RoundedThumbnailView extends View {
                 canvas.scale(scaleRatio, scaleRatio, centerX, centerY);
                 canvas.drawRoundRect(
                         mViewRect,
-                        centerX,
-                        centerY,
+                        5,
+                        5,
                         thumbnailPaint);
                 canvas.restore();
             }
@@ -346,15 +346,16 @@ public class RoundedThumbnailView extends View {
             if (thumbnailPaint != null) {
                 canvas.drawRoundRect(
                         mViewRect,
-                        centerX,
-                        centerY,
+                        5,
+                        5,
                         thumbnailPaint);
             }
 
             // Draw the reveal while circle.
             mRevealCirclePaint.setAlpha((int) (mCurrentRevealCircleOpacity * 255));
-            canvas.drawCircle(centerX, centerY,
-                    mRippleRingDiameterEnd / 2, mRevealCirclePaint);
+            //canvas.drawCircle(centerX, centerY,
+                    //mRippleRingDiameterEnd / 2, mRevealCirclePaint);
+            canvas.drawRect(mViewRect, mRevealCirclePaint);
 
             canvas.restore();
         }

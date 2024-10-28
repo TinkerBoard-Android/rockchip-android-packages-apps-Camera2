@@ -29,6 +29,18 @@
         <item>@string/pref_video_quality_small</item>
     </string-array>
 
+    <string-array name="pref_capture_quality_entryvalues" translatable="false">
+        <item>large</item>
+        <item>medium</item>
+        <item>small</item>
+    </string-array>
+
+    <string-array name="pref_capture_quality_entries" translatable="false">
+        <item>@string/pref_capture_quality_large</item>
+        <item>@string/pref_capture_quality_medium</item>
+        <item>@string/pref_capture_quality_small</item>
+    </string-array>
+
     <!-- Camera Preferences Picture size dialog box entries -->
     <string-array name="pref_camera_picturesize_entries" translatable="false">
         <item>@string/pref_camera_picturesize_entry_large</item>
@@ -94,6 +106,22 @@
         <item>auto</item>
         <item>on</item>
     </string-array>
+
+    <array name="camera_wb_icons" translatable="false">
+        <item>@drawable/ic_whitebalance_auto</item>
+        <item>@drawable/ic_whitebalance_cloudy</item>
+        <item>@drawable/ic_whitebalance_daylight</item>
+        <item>@drawable/ic_whitebalance_fluorescent</item>
+        <item>@drawable/ic_whitebalance_incandescent</item>
+    </array>
+
+    <array name="camera_wb_descriptions" translatable="false">
+        <item>@string/pref_camera_whitebalance_entry_auto</item>
+        <item>@string/pref_camera_whitebalance_entry_cloudy</item>
+        <item>@string/pref_camera_whitebalance_entry_daylight</item>
+        <item>@string/pref_camera_whitebalance_entry_fluorescent</item>
+        <item>@string/pref_camera_whitebalance_entry_incandescent</item>
+    </array>
 
     <array name="camera_flashmode_icons" translatable="false">
         <item>@drawable/ic_flash_off</item>
@@ -331,10 +359,14 @@
     <!--  Labels for Countdown timer -->
     <string-array name="pref_camera_countdown_labels">
         <item>@string/pref_camera_countdown_label_off</item>
-        <item>@string/pref_camera_countdown_label_one</item>
         <item>@string/pref_camera_countdown_label_three</item>
         <item>@string/pref_camera_countdown_label_ten</item>
-        <item>@string/pref_camera_countdown_label_fifteen</item>
+    </string-array>
+
+    <string-array name="pref_camera_countdown_entryvalues">
+        <item>0</item>
+        <item>3</item>
+        <item>10</item>
     </string-array>
 
     <string-array name="pref_camera_jpeg_quality_entryvalues">

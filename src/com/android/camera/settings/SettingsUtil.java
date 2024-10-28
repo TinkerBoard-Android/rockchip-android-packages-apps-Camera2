@@ -114,6 +114,11 @@ public class SettingsUtil {
                 return small;
             }
         }
+
+        @Override
+        public String toString() {
+            return "SelectedVideoQualities: " + large + ", " + medium + ", " + small;
+        }
     }
 
     private static final Log.Tag TAG = new Log.Tag("SettingsUtil");
