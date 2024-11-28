@@ -135,6 +135,7 @@ public class SettingsUtil {
     public static int[] sVideoQualities = new int[] {
             CamcorderProfile.QUALITY_8KUHD,
             CamcorderProfile.QUALITY_4KDCI,
+            CamcorderProfile.QUALITY_VGA,
             CamcorderProfile.QUALITY_2160P,
             CamcorderProfile.QUALITY_1080P,
             CamcorderProfile.QUALITY_720P,
