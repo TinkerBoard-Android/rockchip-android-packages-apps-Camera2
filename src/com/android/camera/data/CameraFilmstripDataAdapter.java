@@ -32,7 +32,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.List;
-import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * A {@link LocalFilmstripDataAdapter} that provides data in the camera folder.
@@ -403,7 +402,6 @@ public class CameraFilmstripDataAdapter implements LocalFilmstripDataAdapter {
         private static final int MAX_METADATA = 5;
 
         private final Callback<Void> mDoneCallback;
-        private final ReentrantLock mLock = new ReentrantLock();
 
         public QueryTask(Callback<Void> doneCallback) {
             mDoneCallback = doneCallback;
@@ -438,8 +436,7 @@ public class CameraFilmstripDataAdapter implements LocalFilmstripDataAdapter {
                     lastPhotoId = firstPhotoData.getContentId();
                 }
             }
-            mLock.lock();
-            try {
+            synchronized (l) {
                 if (photoData != null) {
                     Log.v(TAG, "retrieved photo metadata, number of items: " + photoData.size());
                     l.addAll(photoData);
@@ -454,8 +451,6 @@ public class CameraFilmstripDataAdapter implements LocalFilmstripDataAdapter {
                 // operation makes all photos/videos sorted by date in one list.
                 l.sort(new NewestFirstComparator(new Date()));
                 Log.v(TAG, "sorted video/photo metadata");
-            } finally {
-                mLock.unlock();
             }
 
             // Load enough metadata so it's already loaded when we open the filmstrip.
@@ -471,14 +466,7 @@ public class CameraFilmstripDataAdapter implements LocalFilmstripDataAdapter {
             // Since we're wiping away all of our data, we should always replace any existing last
             // photo id with the new one we just obtained so it matches the data we're showing.
             mLastPhotoId = result.mLastPhotoId;
-
-            mLock.lock();
-            try {
-                replaceItemList(result.mFilmstripItemList);
-            } finally {
-                mLock.unlock();
-            }
-
+            replaceItemList(result.mFilmstripItemList);
             if (mDoneCallback != null) {
                 mDoneCallback.onCallback(null);
             }
