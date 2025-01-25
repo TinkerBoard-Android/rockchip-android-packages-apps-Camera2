@@ -41,7 +41,6 @@ import com.android.camera.one.OneCameraCaptureSetting;
 import com.android.camera.one.OneCameraOpener;
 import com.android.camera.one.config.OneCameraFeatureConfig;
 import com.android.camera.one.v2.photo.ImageRotationCalculator;
-import com.android.camera.one.v2.photo.ImageQuality;
 import com.android.camera.util.AndroidServices;
 import com.android.camera.util.ApiHelper;
 import com.google.common.base.Optional;
@@ -107,7 +106,6 @@ public class Camera2OneCameraOpenerImpl implements OneCameraOpener {
             final Handler handler,
             final MainThread mainThread,
             final ImageRotationCalculator imageRotationCalculator,
-            final ImageQuality imageQuality,
             final BurstFacade burstController,
             final SoundPlayer soundPlayer,
             final OpenCallback openCallback,
@@ -193,7 +191,6 @@ public class Camera2OneCameraOpenerImpl implements OneCameraOpener {
                                     mContext,
                                     mainThread,
                                     imageRotationCalculator,
-                                    imageQuality,
                                     burstController,
                                     soundPlayer, fatalErrorHandler);
 

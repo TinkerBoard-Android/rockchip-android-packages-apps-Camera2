@@ -78,7 +78,6 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.ShareActionProvider;
 import android.widget.Toast;
-import android.graphics.BitmapFactory;
 
 import com.android.camera.app.AppController;
 import com.android.camera.app.CameraAppUI;
@@ -115,7 +114,6 @@ import com.android.camera.data.PhotoItem;
 import com.android.camera.data.PhotoItemFactory;
 import com.android.camera.data.PlaceholderItem;
 import com.android.camera.data.SessionItem;
-import com.android.camera.widget.RoundedThumbnailView;
 import com.android.camera.data.VideoDataFactory;
 import com.android.camera.data.VideoItemFactory;
 import com.android.camera.debug.DebugPropertyHelper;
@@ -178,7 +176,6 @@ import com.bumptech.glide.MemoryCategory;
 import com.bumptech.glide.load.DecodeFormat;
 import com.bumptech.glide.load.engine.executor.FifoPriorityThreadPoolExecutor;
 import com.android.camera.exif.ExifInterface;
-import com.android.camera.one.OneCamera.Facing;
 
 import com.google.common.base.Optional;
 import com.google.common.logging.eventprotos;
@@ -215,9 +212,6 @@ public class CameraActivity extends QuickActivity
     private static final long SCREEN_DELAY_MS = 2 * 60 * 1000; // 2 mins.
     /** Load metadata for 10 items ahead of our current. */
     private static final int FILMSTRIP_PRELOAD_AHEAD_ITEMS = 10;
-    public static CameraSettingsActivity.CameraSettingsFragment mCameraSettingsFragment;
-    public static CameraSettingsActivity.CameraSettingOptionsFragment mCameraSettingOptionsFragment;
-    public CameraSettingsActivity.CameraSettingsFragment mCameraResolutionFragment;
 
     /** Should be used wherever a context is needed. */
     private Context mAppContext;
@@ -276,10 +270,7 @@ public class CameraActivity extends QuickActivity
     private boolean mIsActivityRunning = false;
     private FatalErrorHandler mFatalErrorHandler;
     private boolean mHasCriticalPermissions;
-	private RoundedThumbnailView mRoundedThumbnailView;
 
-    private View mSettingsButton;
-	private View mBackButton;
     private boolean mIsNeedReLoadImage = false;
 
     private FilmstripContentObserver mLocalImagesObserver;
@@ -851,7 +842,6 @@ public class CameraActivity extends QuickActivity
                 }
             };
 
-    private boolean mFirstRoudedThumb = false;
     private final FilmstripItemListener mFilmstripItemListener =
             new FilmstripItemListener() {
                 @Override
@@ -869,11 +859,6 @@ public class CameraActivity extends QuickActivity
                             break;
                         }
                     }
-                }
-
-                @Override
-                public void onFilmstripItemLoaded() {
-
                 }
             };
 
@@ -1044,7 +1029,6 @@ public class CameraActivity extends QuickActivity
                         return;
                     }
                     indicateCapture(indicator, rotationDegrees);
-                    mRoundedThumbnailView.setClickable(true);
                 }
 
                 @Override
@@ -1297,9 +1281,9 @@ public class CameraActivity extends QuickActivity
      * If not in filmstrip, this shows the capture indicator.
      */
     private void indicateCapture(final Bitmap indicator, final int rotationDegrees) {
-        //if (mFilmstripVisible) {
-        //    return;
-        //}
+        if (mFilmstripVisible) {
+            return;
+        }
 
         // Don't show capture indicator in Photo Sphere.
         // TODO: Don't reach into resources to figure out the current mode.
@@ -1388,7 +1372,6 @@ public class CameraActivity extends QuickActivity
                             Log.d(TAG, "generateThumbnail onPostExecute end");
                         }
                     });
-                    mRoundedThumbnailView.setClickable(true);
                 }
             }
         }.executeOnExecutor(AsyncTask.THREAD_POOL_EXECUTOR, newData);
@@ -1659,33 +1642,6 @@ public class CameraActivity extends QuickActivity
                 mModeListVisible = visible;
                 mCameraAppUI.setShutterButtonImportantToA11y(!visible);
                 updatePreviewVisibility();
-            }
-        });
-
-        mRoundedThumbnailView = (RoundedThumbnailView) findViewById(R.id.rounded_thumbnail_view);
-
-        mSettingsButton = findViewById(R.id.settings_button_new);
-        mSettingsButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                // Post this callback to make sure current user interaction has
-                // been reflected in the UI. Specifically, the pressed state gets
-                // unset after click happens. In order to ensure the pressed state
-                // gets unset in UI before getting in the low frame rate settings
-                // activity launch stage, the settings selected callback is posted.
-                //onSettingsSelected();
-                showSettings();
-            }
-        });
-        if (isCaptureIntent()){
-            mSettingsButton.setVisibility(View.INVISIBLE);
-        }
-
-        mBackButton = findViewById(R.id.back_button);
-        mBackButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                finish();
             }
         });
 
@@ -2201,37 +2157,6 @@ public class CameraActivity extends QuickActivity
                         @Override
                         public void onCallback(Void result) {
                             fillTemporarySessions();
-                            if (mPaused || mFirstRoudedThumb) {
-                                // Callback after the activity is paused.
-                                return;
-                            }
-                            final FilmstripItem data = mDataAdapter.getItemAt(0);
-                            if (data != null) {
-                                AsyncTask.THREAD_POOL_EXECUTOR.execute(new Runnable() {
-                                    @Override
-                                    public void run() {
-                                        Log.d(TAG, "init roundedThumb generateThumbnail onPostExecute1111");
-                                        final Optional<Bitmap> bitmap = data.generateThumbnail(
-                                                mAboveFilmstripControlLayout.getWidth(),
-                                                mAboveFilmstripControlLayout.getMeasuredHeight());
-                                        if (bitmap.isPresent()) {
-                                            indicateCapture(bitmap.get(), 0);
-                                        }
-                                        mFirstRoudedThumb = true;
-                                        Log.d(TAG, "init roundedThumb generateThumbnail onPostExecute end");
-                                    }
-                                });
-                                mRoundedThumbnailView.setClickable(true);
-                                mCameraAppUI.setIsNullRoundedThumbnailView(true);
-                            } else {
-                                Bitmap bitmap = BitmapFactory.decodeResource(getApplicationContext().getResources()
-                                        ,R.drawable.ic_roundthumb_default, null);
-                                indicateCapture(bitmap, 0);
-                                mFirstRoudedThumb = true;
-                                mRoundedThumbnailView.setClickable(false);
-                                mCameraAppUI.setIsNullRoundedThumbnailView(false);
-                                Log.d(TAG, "init roundedThumb generateThumbnail null");
-                            }
                         }
                     });
                 }
@@ -2266,40 +2191,6 @@ public class CameraActivity extends QuickActivity
         }
     }
 
-    public void updateRoundedThumb() {
-        if (mPaused) {
-            // Callback after the activity is paused.
-            return;
-        }
-        final FilmstripItem data = mDataAdapter.getItemAt(0);
-        if (data != null) {
-            AsyncTask.THREAD_POOL_EXECUTOR.execute(new Runnable() {
-                @Override
-                public void run() {
-                    Log.d(TAG, "init roundedThumb generateThumbnail onPostExecute1111");
-                    final Optional<Bitmap> bitmap = data.generateThumbnail(
-                            mAboveFilmstripControlLayout.getWidth(),
-                            mAboveFilmstripControlLayout.getMeasuredHeight());
-                    if (bitmap.isPresent()) {
-                        indicateCapture(bitmap.get(), 0);
-                    }
-                    mFirstRoudedThumb = true;
-                    Log.d(TAG, "init roundedThumb generateThumbnail onPostExecute end");
-                }
-            });
-            mRoundedThumbnailView.setClickable(true);
-            mCameraAppUI.setIsNullRoundedThumbnailView(true);
-        } else {
-            Bitmap bitmap = BitmapFactory.decodeResource(getApplicationContext().getResources()
-                    ,R.drawable.ic_roundthumb_default, null);
-            indicateCapture(bitmap, 0);
-            mFirstRoudedThumb = true;
-            mRoundedThumbnailView.setClickable(false);
-            mCameraAppUI.setIsNullRoundedThumbnailView(false);
-            Log.d(TAG, "init roundedThumb generateThumbnail null");
-        }
-    }
-
     private void resume() {
         Profile profile = mProfiler.create("CameraActivity.resume").start();
         CameraPerformanceTracker.onEvent(CameraPerformanceTracker.ACTIVITY_RESUME);
@@ -2321,7 +2212,7 @@ public class CameraActivity extends QuickActivity
 //            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR);
 //            mAutoRotateScreen = true;
 //        }
-        //updateActivityOrientation();
+        updateActivityOrientation();
 
         // Foreground event logging.  ACTION_STILL_IMAGE_CAMERA and
         // INTENT_ACTION_STILL_IMAGE_CAMERA_SECURE are double logged due to
@@ -2408,39 +2299,10 @@ public class CameraActivity extends QuickActivity
                         @Override
                         public void onCallback(Void result) {
                             fillTemporarySessions();
-                            if (mPaused) {
-                                // Callback after the activity is paused.
-                                return;
-                            }
-                            final FilmstripItem data = mDataAdapter.getItemAt(0);
-                            if (data != null) {
-                                AsyncTask.THREAD_POOL_EXECUTOR.execute(new Runnable() {
-                                    @Override
-                                    public void run() {
-                                        Log.d(TAG, "init roundedThumb generateThumbnail onPostExecute2222");
-                                        final Optional<Bitmap> bitmap = data.generateThumbnail(
-                                                mAboveFilmstripControlLayout.getWidth(),
-                                                mAboveFilmstripControlLayout.getMeasuredHeight());
-                                        if (bitmap.isPresent()) {
-                                            indicateCapture(bitmap.get(), 0);
-                                        }
-                                        Log.d(TAG, "init roundedThumb generateThumbnail onPostExecute end");
-                                    }
-                                });
-                                mRoundedThumbnailView.setClickable(true);
-                                mCameraAppUI.setIsNullRoundedThumbnailView(true);
-                            } else {
-                                Bitmap bitmap = BitmapFactory.decodeResource(getApplicationContext().getResources()
-                                        ,R.drawable.ic_roundthumb_default, null);
-                                indicateCapture(bitmap, 0);
-                                mRoundedThumbnailView.setClickable(false);
-                                mCameraAppUI.setIsNullRoundedThumbnailView(false);
-                                Log.d(TAG, "init roundedThumb generateThumbnail null");
-                            }
                         }
                     });
                 } else {
-                    mDataAdapter.requestLoadNewPhotos();
+                    //mDataAdapter.requestLoadNewPhotos();
                 }
             }
         }
@@ -2451,7 +2313,7 @@ public class CameraActivity extends QuickActivity
                     new FilmstripContentObserver.ChangeListener() {
                 @Override
                 public void onChange() {
-                    if (!mSecureCamera && !isCaptureIntent() && !mFilmstripVisible) {
+                    if (!mSecureCamera && !isCaptureIntent()) {
                         Log.d(TAG, "LocalImagesObserver changed mDataAdapter.requestLoad");
                         mIsNeedReLoadImage = false;
                         mDataAdapter.requestLoad(new Callback<Void>() {
@@ -2632,8 +2494,6 @@ public class CameraActivity extends QuickActivity
         mSettingsManager = null;
         mOrientationManager = null;
         mButtonManager = null;
-        mCameraSettingsFragment = null;
-        mCameraSettingOptionsFragment = null;
         if (mSoundPlayer != null) {
           mSoundPlayer.release();
         }
@@ -2731,37 +2591,6 @@ public class CameraActivity extends QuickActivity
     private int mBackKeyPressTimes = 0;
     @Override
     public void onBackPressed() {
-        if (settingsShowing) {
-           // View view = new View(CameraActivity.this);
-           // view.setVisibility(View.GONE);
-            //getFragmentManager().beginTransaction().replace(android.R.id.content, view).commit();
-            //settingsShowing = false;
-            //return;
-
-           // Fragment fragment = getFragmentManager().findFragmentByTag("settings");
-            if (mCameraSettingsFragment != null) {
-                getFragmentManager().beginTransaction().remove(mCameraSettingOptionsFragment).commit();
-                getFragmentManager().beginTransaction().remove(mCameraSettingsFragment).commit();
-            }
-            settingsShowing = false;
-            return;
-        }
-
-        if (resolutionShowing) {
-            // View view = new View(CameraActivity.this);
-            // view.setVisibility(View.GONE);
-            //getFragmentManager().beginTransaction().replace(android.R.id.content, view).commit();
-            //settingsShowing = false;
-            //return;
-
-            // Fragment fragment = getFragmentManager().findFragmentByTag("settings");
-            if (mCameraResolutionFragment != null) {
-                getFragmentManager().beginTransaction().remove(mCameraResolutionFragment).commit();
-            }
-            resolutionShowing = false;
-            return;
-        }
-
         if (!mCameraAppUI.onBackPressed()) {
             if (!mCurrentModule.onBackPressed()) {
                 if (ActivityManager.isUserAMonkey()) {
@@ -2974,11 +2803,10 @@ public class CameraActivity extends QuickActivity
     }
 
     @Override
-    public int onModeSelected(int modeIndex) {
+    public void onModeSelected(int modeIndex) {
         Log.i(TAG,"onModeSelected = " + modeIndex);
         if (mCurrentModeIndex == modeIndex) {
-            getButtonManager().enableCameraButton();
-            return 0;
+            return;
         }
 
         CameraPerformanceTracker.onEvent(CameraPerformanceTracker.MODE_SWITCH_START);
@@ -3004,7 +2832,6 @@ public class CameraActivity extends QuickActivity
         // starts up.
         mSettingsManager.set(SettingsManager.SCOPE_GLOBAL,
                              Keys.KEY_STARTUP_MODULE_INDEX, modeIndex);
-        return 1;
     }
 
     /**
@@ -3043,95 +2870,9 @@ public class CameraActivity extends QuickActivity
         }
     }
 
-    public boolean settingsShowing = false;
-    public boolean resolutionShowing = false;
-    private void showSettings() {
-        FatalErrorHandler fatalErrorHandler = new FatalErrorHandlerImpl(this);
-        boolean hideAdvancedScreen = false;
-        boolean hideExposureScreen = false;
-        boolean hideWbScreen = false;
-
-        // Check if manual exposure is available, so we can decide whether to
-        // display Advanced screen.
-        try {
-            CameraId frontCameraId = mOneCameraManager.findFirstCameraFacing(Facing.FRONT);
-            CameraId backCameraId = mOneCameraManager.findFirstCameraFacing(Facing.BACK);
-
-            // The exposure compensation is supported when both of the following conditions meet
-            //   - we have the valid camera, and
-            //   - the valid camera supports the exposure compensation
-            boolean isExposureCompensationSupportedByFrontCamera = (frontCameraId != null) &&
-                    (mOneCameraManager.getOneCameraCharacteristics(frontCameraId)
-                            .isExposureCompensationSupported());
-            boolean isExposureCompensationSupportedByBackCamera = (backCameraId != null) &&
-                    (mOneCameraManager.getOneCameraCharacteristics(backCameraId)
-                            .isExposureCompensationSupported());
-            boolean isWbSupportedByFrontCamera = (frontCameraId != null) &&
-                    (mOneCameraManager.getOneCameraCharacteristics(frontCameraId)
-                            .isWhiteBalanceSupported());
-            boolean isWbSupportedByBackCamera = (backCameraId != null) &&
-                    (mOneCameraManager.getOneCameraCharacteristics(backCameraId)
-                            .isWhiteBalanceSupported());
-
-
-            // Hides the option if neither front and back camera support exposure compensation.
-            if (!isExposureCompensationSupportedByFrontCamera &&
-                    !isExposureCompensationSupportedByBackCamera
-                    && !isWbSupportedByBackCamera && !isWbSupportedByFrontCamera) {
-                hideAdvancedScreen = true;
-            }
-
-            if (!isExposureCompensationSupportedByFrontCamera
-                    && !isExposureCompensationSupportedByBackCamera)
-                hideExposureScreen = true;
-
-            if (!isWbSupportedByBackCamera && !isWbSupportedByFrontCamera)
-                hideWbScreen = true;
-        } catch (Exception e) {
-            fatalErrorHandler.onGenericCameraAccessFailure();
-        }
-
-        /*ActionBar actionBar = getActionBar();
-        actionBar.setDisplayHomeAsUpEnabled(true);
-        actionBar.setTitle(R.string.mode_settings);
-        Log.d(TAG, "actionbar showing:" + actionBar.isShowing());
-        actionBar.show();*/
-
-       // Fragment fragment = getFragmentManager().findFragmentByTag("settings");
-
-        if (mCameraSettingsFragment == null) {
-
-            mCameraSettingsFragment = new CameraSettingsActivity.CameraSettingsFragment();
-        }
-        if (mCameraSettingOptionsFragment == null) {
-            mCameraSettingOptionsFragment = new CameraSettingsActivity.CameraSettingOptionsFragment();
-        }
-            Bundle bundle = new Bundle(1);
-            String prefKey = getIntent().getStringExtra(CameraSettingsActivity.PREF_SCREEN_EXTRA);
-            bundle.putString(CameraSettingsActivity.PREF_SCREEN_EXTRA, prefKey);
-            bundle.putBoolean(CameraSettingsActivity.HIDE_ADVANCED_SCREEN, hideAdvancedScreen);
-            bundle.putBoolean(CameraSettingsActivity.HIDE_EX_SCREEN, hideExposureScreen);
-            bundle.putBoolean(CameraSettingsActivity.HIDE_WB_SCREEN, hideWbScreen);
-            mCameraSettingsFragment.setArguments(bundle);
-            getFragmentManager().beginTransaction().replace(R.id.options_fragment, mCameraSettingOptionsFragment).commit();
-            getFragmentManager().beginTransaction().replace(R.id.camera_settings_fragment, mCameraSettingsFragment).commit();
-        //}
-        settingsShowing = true;
-    }
-
     @Override
     public void freezeScreenUntilPreviewReady() {
         mCameraAppUI.freezeScreenUntilPreviewReady();
-    }
-
-    @Override
-    public void freezeBlurScreenUntilPreviewReady() {
-        mCameraAppUI.freezeBlurScreenUntilPreviewReady();
-    }
-
-    @Override
-    public void setVisibleModeTransitionView() {
-        mCameraAppUI.setVisibleModeTransitionView();
     }
 
     @Override

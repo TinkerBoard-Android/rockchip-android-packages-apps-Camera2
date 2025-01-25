@@ -77,33 +77,12 @@ import com.android.camera.widget.FilmstripLayout;
 import com.android.camera.widget.IndicatorIconController;
 import com.android.camera.widget.ModeOptionsOverlay;
 import com.android.camera.widget.RoundedThumbnailView;
-import com.android.camera.widget.wheelview.NewWheelView;
 import com.android.camera2.R;
 import com.android.ex.camera2.portability.CameraCapabilities;
-import com.android.camera.VideoModule;
 
 import java.util.List;
 import java.util.Set;
-import java.util.Arrays;
-import android.renderscript.Allocation;
-import android.renderscript.Element;
-import android.renderscript.RenderScript;
-import android.renderscript.ScriptIntrinsicBlur;
-import android.content.Context;
-import android.content.Intent;
-import android.hardware.camera2.CameraManager;
-import android.hardware.camera2.CameraCharacteristics;
-import android.hardware.camera2.CameraAccessException;
-import com.android.camera.device.CameraId;
-import com.android.camera.one.OneCameraModule;
-import com.android.camera.one.OneCamera.Facing;
-import com.android.camera.one.OneCameraManager;
-import com.android.camera.one.OneCameraCharacteristics;
-import android.graphics.ImageFormat;
-import com.android.camera.util.Size;
-import com.android.camera.settings.SettingsUtil;
-import com.android.camera.one.OneCameraException;
-import com.android.camera.one.OneCameraAccessException;
+
 /**
  * CameraAppUI centralizes control of views shared across modules. Whereas module
  * specific views will be handled in each Module UI. For example, we can now
@@ -435,8 +414,6 @@ public class CameraAppUI implements ModeListView.ModeSwitchListener,
          */
         public ButtonManager.ButtonCallback flashCallback;
 
-        public ButtonManager.ButtonCallback newWbCallback;
-
         /**
          * A {@link com.android.camera.ButtonManager.ButtonCallback}
          * that will be executed when the hdr/hdr+ option is pressed. This
@@ -657,8 +634,6 @@ public class CameraAppUI implements ModeListView.ModeSwitchListener,
     };
     private View mModeOptionsToggle;
     private final RoundedThumbnailView mRoundedThumbnailView;
-    private boolean mIsNullRoundedThumbnailView = true;
-    private final View mSettingsButton;
     private final CaptureLayoutHelper mCaptureLayoutHelper;
     private final View mAccessibilityAffordances;
     private AccessibilityUtil mAccessibilityUtil;
@@ -678,11 +653,6 @@ public class CameraAppUI implements ModeListView.ModeSwitchListener,
     private ImageButton mSceneButton;
     private AverageRadioOptions mColorModeOptions;
     private AverageRadioOptions mSceneModeOptions;
-
-    private View mPhotoButton;
-    private View mRecordButton;
-    private NewWheelView mNewWheelView;
-    private List<String> mModelists;
 
     private boolean mModeSelecting = false;
 
@@ -896,12 +866,12 @@ public class CameraAppUI implements ModeListView.ModeSwitchListener,
                     if (deltaX >= Math.abs(deltaY)) {
                         Log.i(TAG, "SWIPE_RIGHT");
                         // Swipe right.
-                        //setSwipeState(SWIPE_RIGHT);
+                        setSwipeState(SWIPE_RIGHT);
                         mModeOptionsOverlay.closeManualFocusBar();
                     } else if (deltaX <= -Math.abs(deltaY)) {
                         Log.i(TAG, "SWIPE_LEFT");
                         // Swipe left.
-                        //setSwipeState(SWIPE_LEFT);
+                        setSwipeState(SWIPE_LEFT);
                         mModeOptionsOverlay.closeManualFocusBar();
                     } else if (deltaY >= Math.abs(deltaX)
                         && mModeListView.getVisibility() != View.VISIBLE) {
@@ -961,7 +931,7 @@ public class CameraAppUI implements ModeListView.ModeSwitchListener,
             boolean shouldShowSettingsCling = mController.getSettingsManager().getBoolean(
                     SettingsManager.SCOPE_GLOBAL,
                     Keys.KEY_SHOULD_SHOW_SETTINGS_BUTTON_CLING);
-            mModeListView.setShouldShowSettingsCling(false/*shouldShowSettingsCling*/);
+            mModeListView.setShouldShowSettingsCling(shouldShowSettingsCling);
         } else {
             Log.e(TAG, "Cannot find mode list in the view hierarchy");
         }
@@ -973,7 +943,6 @@ public class CameraAppUI implements ModeListView.ModeSwitchListener,
                 mFilmstripLayout.showFilmstrip();
             }
         });
-        mSettingsButton = appRootView.findViewById(R.id.settings_button_new);
 
         mAppRootView.setNonDecorWindowSizeChangedListener(mCaptureLayoutHelper);
         initDisplayListener();
@@ -1013,36 +982,6 @@ public class CameraAppUI implements ModeListView.ModeSwitchListener,
             }
         };
         mModeCoverState = COVER_SHOWN;
-    }
-
-    public void setVisibleModeTransitionView(){
-        mModeTransitionView.setVisibility(View.VISIBLE);
-    }
-
-    public void freezeBlurScreenUntilPreviewReady() {
-        mModeTransitionView.setupModeCover(getBitmapBlur(mCameraModuleScreenShotProvider
-                .getScreenShot(DOWN_SAMPLE_RATE_FOR_SCREENSHOT)));
-        mHideCoverRunnable = new Runnable() {
-            @Override
-            public void run() {
-                mModeTransitionView.hideImageCover();
-            }
-        };
-        mModeCoverState = COVER_SHOWN;
-    }
-
-    public Bitmap getBitmapBlur(Bitmap bitmap) {
-        Bitmap result = Bitmap.createBitmap(bitmap.getWidth(), bitmap.getHeight(), Bitmap.Config.ARGB_8888);
-        RenderScript rs = RenderScript.create(mController.getAndroidContext());
-        ScriptIntrinsicBlur blur = ScriptIntrinsicBlur.create(rs, Element.U8_4(rs));
-        Allocation in = Allocation.createFromBitmap(rs, bitmap);
-        Allocation out = Allocation.createFromBitmap(rs, result);
-        blur.setRadius(25f);
-        blur.setInput(in);
-        blur.forEach(out);
-        out.copyTo(result);
-        rs.destroy();
-        return result;
     }
 
     /**
@@ -1199,7 +1138,7 @@ public class CameraAppUI implements ModeListView.ModeSwitchListener,
      */
     public void resume() {
         // Show mode theme cover until preview is ready
-        //showModeCoverUntilPreviewReady();
+        showModeCoverUntilPreviewReady();
 
         // Hide action bar first since we are in full screen mode first, and
         // switch the system UI to lights-out mode.
@@ -1220,7 +1159,7 @@ public class CameraAppUI implements ModeListView.ModeSwitchListener,
      */
     public void openModeList() {
         mModeOptionsOverlay.closeModeOptions();
-        //mModeListView.onMenuPressed();
+        mModeListView.onMenuPressed();
     }
 
     public void showAccessibilityZoomUI(float maxZoom) {
@@ -1260,7 +1199,7 @@ public class CameraAppUI implements ModeListView.ModeSwitchListener,
     private void showShimmyDelayed() {
         if (!mIsCaptureIntent) {
             // Show shimmy in SHIMMY_DELAY_MS
-            //mModeListView.showModeSwitcherHint();
+            mModeListView.showModeSwitcherHint();
         }
     }
 
@@ -1500,11 +1439,9 @@ public class CameraAppUI implements ModeListView.ModeSwitchListener,
             }
         }
 
-        if (!mController.isPaused()) {
-            applyModuleSpecs(hardwareSpec, moduleController.getBottomBarSpec(),
-                    true /*skipScopeCheck*/);
-            syncModeOptionIndicators();
-        }
+        applyModuleSpecs(hardwareSpec, moduleController.getBottomBarSpec(),
+                true /*skipScopeCheck*/);
+        syncModeOptionIndicators();
     }
 
     /**
@@ -1551,7 +1488,7 @@ public class CameraAppUI implements ModeListView.ModeSwitchListener,
 
         mBottomBar = (BottomBar) mCameraRootView.findViewById(R.id.bottom_bar);
         int unpressedColor = mController.getAndroidContext().getResources()
-            .getColor(R.color.bottombar_background);
+            .getColor(R.color.camera_gray_background);
         setBottomBarColor(unpressedColor);
         updateModeSpecificUIColors();
 
@@ -1567,84 +1504,9 @@ public class CameraAppUI implements ModeListView.ModeSwitchListener,
         mSceneModeOptions.setCaptureLayoutHelper(mCaptureLayoutHelper);
         mColorModeOptions.setCaptureLayoutHelper(mCaptureLayoutHelper);
 
-        mNewWheelView = mCameraRootView.findViewById(R.id.mode_selector);
-        String[] mode_lists = {getResourceString(R.string.photo_accessibility_peek), getResourceString(R.string.video_accessibility_peek)};
-        mModelists =  Arrays.asList(mode_lists);
-        int modeIndex = 0;
-        modeIndex = mController.getCurrentModuleIndex() > mController.getAndroidContext().getResources().getInteger(
-                R.integer.camera_mode_video) ? mController.getAndroidContext().getResources().getInteger(
-                R.integer.camera_mode_photo) : mController.getCurrentModuleIndex();
-        mNewWheelView.setItems(mModelists, modeIndex);
-        mNewWheelView.setOnWheelViewListener(new NewWheelView.OnWheelViewListener() {
-            @Override
-            public void onSelected(int selectedIndex, String item) {
-                int modeIndex = -1;
-                int isSetDone = 0;
-                setRoundedThumbnailViewClickable(true);
-                if (mModelists.get(selectedIndex).equals(getResourceString(R.string.photo_accessibility_peek)))
-                    modeIndex = mController.getAndroidContext().getResources().getInteger(R.integer.camera_mode_photo);
-                else
-                    modeIndex = mController.getAndroidContext().getResources().getInteger(R.integer.camera_mode_video);
-                isSetDone = mController.onModeSelected(modeIndex);
-                if (mCameraRootView.getWidth() > 0 && mCameraRootView.getHeight() > 0 && isSetDone == 1) {
-                    freezeBlurScreenUntilPreviewReady();
-                }
-            }
-            @Override
-            public void onOverScrolled(boolean clampedY) {
-                mController.getButtonManager().disableCameraButtonAndBlock();
-                setRoundedThumbnailViewClickable(false);
-            }
-        });
-
-        /*mPhotoButton = mCameraRootView.findViewById(R.id.photo_mode);
-        mRecordButton = mCameraRootView.findViewById(R.id.record_mode);
-        mPhotoButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                // Post this callback to make sure current user interaction has
-                // been reflected in the UI. Specifically, the pressed state gets
-                // unset after click happens. In order to ensure the pressed state
-                // gets unset in UI before getting in the low frame rate settings
-                // activity launch stage, the settings selected callback is posted.
-                //mModeListView.setVisibility(View.VISIBLE);
-                int modeIndex = mController.getAndroidContext().getResources().getInteger(R.integer.camera_mode_photo);
-                mController.onModeSelected(modeIndex);
-                openModeList();
-                mPhotoButton.postDelayed(new Runnable() {
-                    @Override
-                    public void run() {
-                        Log.d(TAG, "mode list click 0====");
-                        mModeListView.getListView().getChildAt(0).performClick();
-                    }
-                }, 200);
-            }
-        });*/
-
-        /*mRecordButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                // Post this callback to make sure current user interaction has
-                // been reflected in the UI. Specifically, the pressed state gets
-                // unset after click happens. In order to ensure the pressed state
-                // gets unset in UI before getting in the low frame rate settings
-                // activity launch stage, the settings selected callback is posted.
-                int modeIndex = mController.getAndroidContext().getResources().getInteger(R.integer.camera_mode_video);
-                mController.onModeSelected(modeIndex);
-                openModeList();
-                mRecordButton.postDelayed(new Runnable() {
-                    @Override
-                    public void run() {
-                        Log.d(TAG, "mode list click 1===");
-                        mModeListView.getListView().getChildAt(1).performClick();
-                    }
-                }, 200);
-            }
-        });*/
-
         // Sets the visibility of the bottom bar and the mode options.
         resetBottomControls(mController.getCurrentModuleController(),
-            modeIndex);
+            mController.getCurrentModuleIndex());
         mModeOptionsOverlay.setCaptureLayoutHelper(mCaptureLayoutHelper);
 
         mShutterButton = (ShutterButton) mCameraRootView.findViewById(R.id.shutter_button);
@@ -1910,7 +1772,7 @@ public class CameraAppUI implements ModeListView.ModeSwitchListener,
             @Override
             public void run() {
                 mModeSelecting = false;
-                //mModeListView.startModeSelectionAnimation();
+                mModeListView.startModeSelectionAnimation();
             }
         };
         mColorButton.setAlpha(ShutterButton.ALPHA_WHEN_ENABLED);
@@ -1967,7 +1829,7 @@ public class CameraAppUI implements ModeListView.ModeSwitchListener,
      * @param accessibilityString An accessibility String to be announced during the peek animation.
      */
     public void startCaptureIndicatorRevealAnimation(String accessibilityString) {
-        if (mSuppressCaptureIndicator /*|| mFilmstripLayout.getVisibility() == View.VISIBLE*/) {
+        if (mSuppressCaptureIndicator || mFilmstripLayout.getVisibility() == View.VISIBLE) {
             return;
         }
         mRoundedThumbnailView.startRevealThumbnailAnimation(accessibilityString);
@@ -1980,7 +1842,7 @@ public class CameraAppUI implements ModeListView.ModeSwitchListener,
      */
     public void updateCaptureIndicatorThumbnail(Bitmap thumbnailBitmap, int rotation) {
         Log.d(TAG, "updateCaptureIndicatorThumbnail rotation:" + rotation);
-        if (mSuppressCaptureIndicator /*|| mFilmstripLayout.getVisibility() == View.VISIBLE*/) {
+        if (mSuppressCaptureIndicator || mFilmstripLayout.getVisibility() == View.VISIBLE) {
             return;
         }
         mRoundedThumbnailView.setThumbnail(thumbnailBitmap, rotation);
@@ -1990,35 +1852,7 @@ public class CameraAppUI implements ModeListView.ModeSwitchListener,
      * Hides the capture indicator.
      */
     public void hideCaptureIndicator() {
-        //mRoundedThumbnailView.hideThumbnail();
-    }
-
-    public void setRoundedThumbnailViewClickable(boolean isClickable) {
-        mRoundedThumbnailView.setClickable(isClickable);
-    }
-
-    public void setRoundedThumbnailVisibility(int visibility) {
-        mRoundedThumbnailView.setVisibility(visibility);
-    }
-
-    public void setIsNullRoundedThumbnailView(boolean isNullRoundedThumbnailView) {
-        mIsNullRoundedThumbnailView = isNullRoundedThumbnailView;
-    }
-
-    public boolean getIsNullRoundedThumbnailView() {
-        return mIsNullRoundedThumbnailView;
-    }
-
-    public void setNewWheelViewEnabled(boolean isEnabled) {
-        mNewWheelView.setNewWheelViewEnabled(isEnabled);
-    }
-
-    public void setNewWheelViewVisibility(int visibility) {
-        mNewWheelView.setVisibility(visibility);
-    }
-
-    public void setSettingsButtonClickable(boolean isClickable) {
-        mSettingsButton.setClickable(isClickable);
+        mRoundedThumbnailView.hideThumbnail();
     }
 
     /**
@@ -2272,8 +2106,6 @@ public class CameraAppUI implements ModeListView.ModeSwitchListener,
         } else {
             mCaptureLayoutHelper.setShowBottomBar(false);
         }
-        int temp = mController.getAndroidContext().getResources().getInteger(R.integer.camera_mode_photo);
-        mNewWheelView.setSeletion(moduleIndex);
     }
 
     /**
@@ -2329,14 +2161,6 @@ public class CameraAppUI implements ModeListView.ModeSwitchListener,
         int shutterIconId = CameraUtil.getCameraShutterIconId(modeIndex,
             mController.getAndroidContext());
         mBottomBar.setShutterButtonIcon(shutterIconId);
-    }
-
-    public void animateBottomBarToLoadingStart() {
-        mBottomBar.animateToLoadingStart();
-    }
-
-    public void animateBottomBarToLoadingStop() {
-        mBottomBar.animateToLoadingStop();
     }
 
     public void animateBottomBarToVideoStop(int shutterIconId) {
@@ -2481,50 +2305,6 @@ public class CameraAppUI implements ModeListView.ModeSwitchListener,
                              moduleController.getBottomBarSpec(),
                              true /*skipScopeCheck*/);
         }
-
-        if (key.equals(Keys.KEY_CAMERA_GRID_LINES)) {
-            if (Keys.areGridLinesOn(settingsManager)) {
-                showGridLines();
-            } else {
-                hideGridLines();
-            }
-        }
-
-        if (key.equals(Keys.KEY_NEW_PICTURE_SIZE_BACK) || key.equals(Keys.KEY_NEW_PICTURE_SIZE_FRONT)) {
-            String pictureSize = settingsManager.getString(SettingsManager.SCOPE_GLOBAL, key);
-
-            String settingsKey = key.equals(Keys.KEY_NEW_PICTURE_SIZE_BACK) ?
-                    Keys.KEY_PICTURE_SIZE_BACK : Keys.KEY_PICTURE_SIZE_FRONT;
-            settingsManager.set(SettingsManager.SCOPE_GLOBAL, settingsKey, pictureSize);
-
-            Context context = mController.getAndroidContext();
-            Intent intent = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
-            if (intent != null) {
-                intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
-                intent.putExtra("REBOOT", "reboot");
-                context.startActivity(intent);
-            } else {
-                Log.e(TAG, "Could not retrieve launch intent for package: " + context.getPackageName());
-            }
-        }
-
-        if (key.equals(Keys.KEY_NEW_VIDEO_QUALITY_BACK) || key.equals(Keys.KEY_NEW_VIDEO_QUALITY_FRONT)) {
-            String videoQuality = settingsManager.getString(SettingsManager.SCOPE_GLOBAL, key);
-
-            String settingsKey = key.equals(Keys.KEY_NEW_VIDEO_QUALITY_BACK) ?
-                    Keys.KEY_VIDEO_QUALITY_BACK : Keys.KEY_VIDEO_QUALITY_FRONT;
-            settingsManager.set(SettingsManager.SCOPE_GLOBAL, settingsKey, videoQuality);
-
-            Context context = mController.getAndroidContext();
-            Intent intent = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
-            if (intent != null) {
-                intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
-                intent.putExtra("REBOOT", "reboot");
-                context.startActivity(intent);
-            } else {
-                Log.e(TAG, "Could not retrieve launch intent for package: " + context.getPackageName());
-            }
-        }
     }
 
     /**
@@ -2544,7 +2324,7 @@ public class CameraAppUI implements ModeListView.ModeSwitchListener,
 
     private void applyModuleSpecs(final HardwareSpec hardwareSpec,
            final BottomBarUISpec bottomBarSpec, boolean skipScopeCheck) {
-        if (hardwareSpec == null || bottomBarSpec == null || mController.isPaused()) {
+        if (hardwareSpec == null || bottomBarSpec == null) {
             return;
         }
 
@@ -2849,9 +2629,6 @@ public class CameraAppUI implements ModeListView.ModeSwitchListener,
                 buttonManager.setWhiteBalanceCallback(null);
             }
         }
-
-        buttonManager.initializeButton(ButtonManager.BUTTON_NEW_WB,
-                                bottomBarSpec.newWbCallback);
 
         boolean enableScene = bottomBarSpec.enableScene &&
                 bottomBarSpec.supportedSceneModes.size() != 0;

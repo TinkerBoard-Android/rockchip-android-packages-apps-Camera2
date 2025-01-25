@@ -56,7 +56,6 @@ import com.android.camera.one.v2.imagesaver.ImageSaver;
 import com.android.camera.one.v2.initialization.CameraStarter;
 import com.android.camera.one.v2.initialization.InitializedOneCameraFactory;
 import com.android.camera.one.v2.photo.ImageRotationCalculator;
-import com.android.camera.one.v2.photo.ImageQuality;
 import com.android.camera.one.v2.photo.LegacyPictureTakerFactory;
 import com.android.camera.one.v2.photo.PictureTaker;
 import com.android.camera.one.v2.photo.PictureTakerFactory;
@@ -84,7 +83,6 @@ public class SimpleOneCameraFactory implements OneCameraFactory {
     private final int mImageFormat;
     private final int mMaxImageCount;
     private final ImageRotationCalculator mImageRotationCalculator;
-    private final ImageQuality mImageQuality;
 
     private final Log.Tag TAG = new Log.Tag("SimpleOneCameraFactory");
 
@@ -95,11 +93,10 @@ public class SimpleOneCameraFactory implements OneCameraFactory {
      *            images.
      */
     public SimpleOneCameraFactory(int imageFormat, int maxImageCount,
-            ImageRotationCalculator imageRotationCalculator, ImageQuality imageQuality) {
+            ImageRotationCalculator imageRotationCalculator) {
         mImageFormat = imageFormat;
         mMaxImageCount = maxImageCount;
         mImageRotationCalculator = imageRotationCalculator;
-        mImageQuality = imageQuality;
     }
 
     @Override
@@ -201,8 +198,6 @@ public class SimpleOneCameraFactory implements OneCameraFactory {
                 // Register the dynamic updater via orientation supplier
                 rootBuilder.setParam(CaptureRequest.JPEG_ORIENTATION,
                         mImageRotationCalculator.getSupplier());
-                rootBuilder.setParam(CaptureRequest.JPEG_QUALITY,
-                        mImageQuality.getSupplier());
 
                 if (GservicesHelper.isJankStatisticsEnabled(AndroidContext.instance().get()
                       .getContentResolver())) {

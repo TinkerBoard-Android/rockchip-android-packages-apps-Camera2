@@ -79,8 +79,6 @@
         android:clickable="true" >
     </FrameLayout>
 
-    <include layout="@layout/setting_back"/>
-
     <include layout="@layout/mode_list_layout" />
 
     <LinearLayout

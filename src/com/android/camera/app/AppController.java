@@ -154,7 +154,7 @@ public interface AppController {
      *
      * @param moduleIndex index of the new module to switch to
      */
-    public int onModeSelected(int moduleIndex);
+    public void onModeSelected(int moduleIndex);
 
     /**
      * This gets called when settings is selected and settings dialog needs to open.
@@ -170,10 +170,6 @@ public interface AppController {
      * until preview is ready.
      */
     public void freezeScreenUntilPreviewReady();
-
-    public void freezeBlurScreenUntilPreviewReady();
-
-    public void setVisibleModeTransitionView();
 
     /**
      * Returns the {@link android.graphics.SurfaceTexture} used by the preview

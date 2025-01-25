@@ -19,7 +19,6 @@ package com.android.camera.settings;
 import android.content.ContentResolver;
 import android.content.Context;
 
-import com.android.camera.debug.Log;
 import com.android.camera.settings.SettingsUtil.CameraDeviceSelector;
 import com.android.camera.settings.SettingsUtil.SelectedVideoQualities;
 import com.android.camera.util.GservicesHelper;
@@ -42,7 +41,6 @@ import javax.annotation.ParametersAreNonnullByDefault;
  */
 @ParametersAreNonnullByDefault
 public class PictureSizeLoader {
-    private static final Log.Tag TAG = new Log.Tag("PictureSizeLoader");
     /**
      * Holds the sizes for the back- and front cameras which will be available
      * to the user for selection form settings.

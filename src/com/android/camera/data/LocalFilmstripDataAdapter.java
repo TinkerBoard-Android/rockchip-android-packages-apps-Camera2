@@ -41,8 +41,6 @@ public interface LocalFilmstripDataAdapter extends FilmstripDataAdapter,
          *            updated.
          */
         public void onMetadataUpdated(List<Integer> indexes);
-
-        public void onFilmstripItemLoaded();
     }
 
     /**

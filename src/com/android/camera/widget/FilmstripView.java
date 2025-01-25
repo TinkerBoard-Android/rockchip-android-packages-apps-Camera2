@@ -1595,8 +1595,6 @@ public class FilmstripView extends ViewGroup {
                 }
                 Log.d(TAG, "onFilmstripItemRemoved()");
                 renderAllThumbnails();
-                if (index == 0)
-                    mActivity.updateRoundedThumb();
             }
         });
     }

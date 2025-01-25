@@ -710,8 +710,8 @@ public class ModeListView extends FrameLayout
                 mSettingsButton.setLayerType(View.LAYER_TYPE_NONE, null);
             }
 
-            //if (!mSecureCamera)
-               // mSettingsButton.setVisibility(VISIBLE);
+            if (!mSecureCamera)
+                mSettingsButton.setVisibility(VISIBLE);
             // If successfully finish hiding shimmy, then we should go back to
             // fully hidden state.
             if (success) {

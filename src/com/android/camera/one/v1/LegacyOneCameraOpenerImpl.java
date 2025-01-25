@@ -27,7 +27,6 @@ import com.android.camera.one.OneCamera.OpenCallback;
 import com.android.camera.one.OneCameraCaptureSetting;
 import com.android.camera.one.OneCameraOpener;
 import com.android.camera.one.v2.photo.ImageRotationCalculator;
-import com.android.camera.one.v2.photo.ImageQuality;
 import com.google.common.base.Optional;
 /**
  * The {@link com.android.camera.one.OneCameraOpener} implementation on top of the Camera API 1.
@@ -51,7 +50,6 @@ public class LegacyOneCameraOpenerImpl implements OneCameraOpener {
             Handler handler,
             MainThread mainThread,
             ImageRotationCalculator imageRotationCalculator,
-            ImageQuality imageQuality,
             BurstFacade burstController,
             SoundPlayer soundPlayer,
             OpenCallback openCallback, FatalErrorHandler fatalErrorHandler) {

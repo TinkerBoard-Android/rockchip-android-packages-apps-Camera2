@@ -43,12 +43,7 @@ import android.view.ViewTreeObserver;
 import android.view.ViewTreeObserver.OnGlobalLayoutListener;
 import android.widget.FrameLayout;
 import android.widget.Toast;
-import android.widget.ListView;
-import android.view.LayoutInflater;
-import android.view.View;
-import android.view.ViewGroup;
 
-import com.android.camera.CameraActivity;
 import com.android.camera.FatalErrorHandler;
 import com.android.camera.FatalErrorHandlerImpl;
 import com.android.camera.Storage;
@@ -72,17 +67,12 @@ import com.android.camera.util.Size;
 import com.android.camera2.R;
 import com.android.ex.camera2.portability.CameraAgentFactory;
 import com.android.ex.camera2.portability.CameraDeviceInfo;
-import com.google.common.base.Optional;
 
 import java.io.File;
 import java.text.DecimalFormat;
 import java.util.ArrayList;
 import java.util.List;
 import com.android.camera.RKScannerQRCodeActivity;
-import android.widget.LinearLayout;
-import android.widget.Button;
-import android.app.Fragment;
-import android.graphics.Color;
 
 /**
  * Provides the settings UI for the Camera app.
@@ -197,29 +187,6 @@ public class CameraSettingsActivity extends FragmentActivity {
         return true;
     }
 
-    public static class CameraSettingOptionsFragment extends Fragment {
-        private static final Log.Tag TAG = new Log.Tag("OptionsFragment");
-        public CameraSettingOptionsFragment() {
-            Log.d(TAG, "CameraSettingOptionsFragment: ");
-        }
-
-        @Override
-        public View onCreateView(LayoutInflater inflater, ViewGroup container,
-                             Bundle savedInstanceState) {
-            // Inflate the layout for this fragment
-            View view = inflater.inflate(R.layout.settings_exit_button_layout, container, false);
-            Button exitButton = (Button) view.findViewById(R.id.exit_button);
-            exitButton.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) {
-                    // do your code
-                    getFragmentManager().beginTransaction().remove(CameraActivity.mCameraSettingsFragment).commit();
-                    getFragmentManager().beginTransaction().remove(CameraActivity.mCameraSettingOptionsFragment).commit();
-                }
-            });
-            return view;
-        }
-    }
-
     public static class CameraSettingsFragment extends PreferenceFragment implements
             OnSharedPreferenceChangeListener {
 
@@ -227,8 +194,7 @@ public class CameraSettingsActivity extends FragmentActivity {
         public static final String PREF_CATEGORY_ADVANCED = "pref_category_advanced";
         public static final String PREF_LAUNCH_HELP = "pref_launch_help";
         public static final String PREF_RESTORE_SETTINGS = "pref_restore_settings";
-        public static final String PREF_SCAN_QR_CODE = "pref_scan_qr_code";
-        public static final String PREF_CAMERA_SETTINGS = "pref_camera_settings";
+//        public static final String PREF_SCAN_QR_CODE = "pref_scan_qr_code";
         private static final Log.Tag TAG = new Log.Tag("SettingsFragment");
         private static DecimalFormat sMegaPixelFormat = new DecimalFormat("##0.0");
         private String[] mCamcorderProfileNames;
@@ -241,23 +207,12 @@ public class CameraSettingsActivity extends FragmentActivity {
 
         // Selected resolutions for the different cameras and sizes.
         private PictureSizes mPictureSizes;
-        private List<Size> mBackCameraSizes;
-        private List<Size> mFrontCameraSizes;
-        private SelectedVideoQualities mVideoQualitiesBack;
-        private SelectedVideoQualities mVideoQualitiesFront;
 
         private SettingsManager mSettingsManager;
         private ManagedSwitchPreference mCameraSound;
         private ManagedSwitchPreference mLocation;
         private ManagedSwitchPreference mPreviewFullSize;
         private ManagedSwitchPreference mFaceDetection;
-        private ListPreference mCaptrueQualityListPreference;
-        private ListPreference mCountDownListPreference;
-        private ListPreference mNewCameraBackPictureSizeListPreference;
-        private ListPreference mNewCameraFrontPictureSizeListPreference;
-        private ListPreference mNewCameraBackVideoSizeListPreference;
-        private ListPreference mNewCameraFrontVideoSizeListPreference;
-        private Preference mSettingExitButtonPreference;
 
         private String[] mAntiBandingNames;
         private boolean mFaceDetectionSupported;
@@ -266,19 +221,6 @@ public class CameraSettingsActivity extends FragmentActivity {
         private String FLASH;
 
         private OneCameraManager mOneCameraManager;
-
-        @Override
-        public View onCreateView(LayoutInflater inflater, ViewGroup container,
-                                 Bundle savedInstanceState) {
-            View view = super.onCreateView(inflater, container, savedInstanceState);
-            view.setBackgroundResource(R.color.settings_background_color);
-            ListView listView = (ListView) view.findViewById(android.R.id.list);
-            listView.setPadding(200, 10, 200, 80);
-            listView.bringToFront();
-            //listView.setDivider(this.getActivity().getApplicationContext().getResources().getDrawable(R.drawable.settings_white_divider));
-            //listView.setDivider(null);
-            return view;
-        }
 
         @Override
         public void onCreate(Bundle savedInstanceState) {
@@ -303,11 +245,11 @@ public class CameraSettingsActivity extends FragmentActivity {
                     .getString(R.string.pref_media_save_path_external_sd);
             FLASH = getActivity().getResources()
                     .getString(R.string.pref_media_save_path_flash);
-            
-            addPreferencesFromResource(R.xml.camera_settings_preferences);
+
+            addPreferencesFromResource(R.xml.camera_preferences);
 
             // Put in the summaries for the currently set values.
-            /*final PreferenceScreen resolutionScreen =
+            final PreferenceScreen resolutionScreen =
                     (PreferenceScreen) findPreference(PREF_CATEGORY_RESOLUTION);
             fillEntriesAndSummaries(resolutionScreen);
             //setEntries(findPreference(Keys.KEY_ANTIBANDING));
@@ -326,7 +268,7 @@ public class CameraSettingsActivity extends FragmentActivity {
                     advancedScreen.removePreference(findPreference(Keys.KEY_EXPOSURE_COMPENSATION_ENABLED));
                 if (mHideWbScreen)
                     advancedScreen.removePreference(findPreference(Keys.KEY_WHITEBALANCE_ENABLED));
-            }/*
+            }
 
             FatalErrorHandler fatalErrorHandler = new FatalErrorHandlerImpl(this.getActivity());
             try {
@@ -361,41 +303,11 @@ public class CameraSettingsActivity extends FragmentActivity {
             super.onResume();
             final Activity activity = this.getActivity();
 
-            ListView listView = this.getListView();
-            if (listView != null) {
-                listView.setDivider(getResources().getDrawable(R.drawable.settings_white_divider));
-            }
-
             // Load the camera sizes.
             loadSizes();
-            mCaptrueQualityListPreference = (ListPreference) findPreference(Keys.KEY_CAPTURE_QUALITY);
-            if (mCaptrueQualityListPreference != null) {
-                if (null == mCaptrueQualityListPreference.getEntry()) {
-                    mCaptrueQualityListPreference.setSummary(R.string.pref_capture_quality_large);
-                    mCaptrueQualityListPreference.setValue(getResources().getString(R.string.pref_capture_quality_entry_value_defalut));
-                } else {
-                    mCaptrueQualityListPreference.setSummary(mCaptrueQualityListPreference.getEntry());
-                }
-            }
-            mCountDownListPreference = (ListPreference) findPreference(Keys.KEY_COUNTDOWN_DURATION);
-            if (mCountDownListPreference != null) {
-                if (null == mCountDownListPreference.getEntry()) {
-                    mCountDownListPreference.setSummary(R.string.pref_camera_countdown_label_off);
-                    mCountDownListPreference.setValue(getResources().getString(R.string.pref_camera_countdown_entry_value_default));
-                } else {
-                    mCountDownListPreference.setSummary(mCountDownListPreference.getEntry());
-                }
-            }
-            mNewCameraBackPictureSizeListPreference = (ListPreference) findPreference(Keys.KEY_NEW_PICTURE_SIZE_BACK);
-            setPictureSizeListPreference(mNewCameraBackPictureSizeListPreference, mBackCameraSizes);
-            mNewCameraFrontPictureSizeListPreference = (ListPreference) findPreference(Keys.KEY_NEW_PICTURE_SIZE_FRONT);
-            setPictureSizeListPreference(mNewCameraFrontPictureSizeListPreference, mFrontCameraSizes);
-            mNewCameraBackVideoSizeListPreference =  (ListPreference) findPreference(Keys.KEY_NEW_VIDEO_QUALITY_BACK);
-            setVideoQualitiesListPreference(mNewCameraBackVideoSizeListPreference, mVideoQualitiesBack);
-            mNewCameraFrontVideoSizeListPreference = (ListPreference) findPreference(Keys.KEY_NEW_VIDEO_QUALITY_FRONT);
-            setVideoQualitiesListPreference(mNewCameraFrontVideoSizeListPreference, mVideoQualitiesFront);
+
             // Send loaded sizes to additional preferences.
-           /* CameraSettingsActivityHelper.onSizesLoaded(this, mPictureSizes.backCameraSizes,
+            CameraSettingsActivityHelper.onSizesLoaded(this, mPictureSizes.backCameraSizes,
                     new ListPreferenceFiller() {
                         @Override
                         public void fill(List<Size> sizes, ListPreference preference) {
@@ -410,6 +322,7 @@ public class CameraSettingsActivity extends FragmentActivity {
             final MyDialogPreference restoreSettings =
                     (MyDialogPreference) findPreference(PREF_RESTORE_SETTINGS);
             restoreSettings.setPositiveButtonListener(new DialogInterface.OnClickListener() {
+
                 @Override
                 public void onClick(DialogInterface dialog, int which) {
                     // TODO Auto-generated method stub
@@ -419,11 +332,22 @@ public class CameraSettingsActivity extends FragmentActivity {
                     restoreUI();
                 }
             });
+           /*Preference scanQRCodePreference = findPreference(PREF_SCAN_QR_CODE);
+            scanQRCodePreference.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {
+                @Override
+                public boolean onPreferenceClick(Preference preference) {
+                    // 执行跳转操作
+                    Intent intent = new Intent(getActivity(), RKScannerQRCodeActivity.class);
+                    startActivity(intent);
+                    return true;
+                }
+            });*/
             mCameraSound = (ManagedSwitchPreference) findPreference(Keys.KEY_CAMERA_SOUND);
             mLocation = (ManagedSwitchPreference) findPreference(Keys.KEY_RECORD_LOCATION);
             //mPreviewFullSize = (ManagedSwitchPreference) findPreference(Keys.KEY_PREVIEW_FULL_SIZE_ENABLE);
             mFaceDetection = (ManagedSwitchPreference) findPreference(Keys.KEY_FACE_DETECTION_ENABLED);
             if (!mFaceDetectionSupported && mFaceDetection != null) {
+                Log.e(TAG, "removePreference FaceDetection");
                 getPreferenceScreen().removePreference(mFaceDetection);
             }
 
@@ -436,32 +360,12 @@ public class CameraSettingsActivity extends FragmentActivity {
             setSummary(findPreference(Keys.KEY_MEDIA_SAVE_PATH));
             setPreferenceScreenIntent(resolutionScreen);
 
-            resolutionScreen.setOnPreferenceClickListener(
-                    new OnPreferenceClickListener() {
-                        @Override
-                        public boolean onPreferenceClick(Preference preference) {
-                            CameraActivity activity = (CameraActivity) getActivity();
-                            if (activity.mCameraResolutionFragment == null)
-                                activity.mCameraResolutionFragment = new CameraSettingsActivity.CameraSettingsFragment();
-                            Bundle bundle = new Bundle(1);
-                            bundle.putString(CameraSettingsActivity.PREF_SCREEN_EXTRA, resolutionScreen.getKey());
-                            bundle.putBoolean(CameraSettingsActivity.HIDE_ADVANCED_SCREEN, mHideAdvancedScreen);
-                            bundle.putBoolean(CameraSettingsActivity.HIDE_EX_SCREEN, mHideExScreen);
-                            bundle.putBoolean(CameraSettingsActivity.HIDE_WB_SCREEN, mHideWbScreen);
-                            activity.mCameraResolutionFragment.setArguments(bundle);
-                            getFragmentManager().beginTransaction().replace(android.R.id.content, activity.mCameraResolutionFragment).commit();
-                            activity.resolutionShowing = true;
-                            activity.settingsShowing = false;
-                            return true;
-                        }
-                    });
-
             final PreferenceScreen advancedScreen =
                     (PreferenceScreen) findPreference(PREF_CATEGORY_ADVANCED);
 
             if (!mHideAdvancedScreen) {
                 setPreferenceScreenIntent(advancedScreen);
-            }/*
+            }
 
             /*Preference helpPref = findPreference(PREF_LAUNCH_HELP);
             helpPref.setOnPreferenceClickListener(
@@ -475,12 +379,12 @@ public class CameraSettingsActivity extends FragmentActivity {
             getPreferenceScreen().getSharedPreferences()
                     .registerOnSharedPreferenceChangeListener(this);
 
-            //registerMediaMountListener();
+            registerMediaMountListener();
         }
 
         private void restoreUI() {
             mCameraSound.setChecked(true);
-            mLocation.setChecked(false);
+            mLocation.setChecked(true);
             //mPreviewFullSize.setChecked(DebugPropertyHelper.isPreviewFullSizeOn());
             if (mFaceDetectionSupported && mFaceDetection != null)
                 mFaceDetection.setChecked(true);
@@ -525,10 +429,10 @@ public class CameraSettingsActivity extends FragmentActivity {
          * Configure home-as-up for sub-screens.
          */
         private void setPreferenceScreenIntent(final PreferenceScreen preferenceScreen) {
-            //Intent intent = new Intent(getActivity(), CameraSettingsActivity.class);
-            //intent.putExtra(PREF_SCREEN_EXTRA, preferenceScreen.getKey());
-            //preferenceScreen.setIntent(intent);
-
+            Log.e(TAG, "setPreferenceScreenIntent preferenceScreen:" + preferenceScreen);
+            Intent intent = new Intent(getActivity(), CameraSettingsActivity.class);
+            intent.putExtra(PREF_SCREEN_EXTRA, preferenceScreen.getKey());
+            preferenceScreen.setIntent(intent);
         }
 
         /**
@@ -825,15 +729,6 @@ public class CameraSettingsActivity extends FragmentActivity {
             }
             PictureSizeLoader loader = new PictureSizeLoader(getActivity().getApplicationContext());
             mPictureSizes = loader.computePictureSizes();
-
-            mBackCameraSizes = CameraPictureSizesCacher.getSizesForCamera(
-                    SettingsUtil.getCameraId(mInfos, SettingsUtil.CAMERA_FACING_BACK),
-                    this.getActivity().getApplicationContext());
-            mFrontCameraSizes = CameraPictureSizesCacher.getSizesForCamera(
-                    SettingsUtil.getCameraId(mInfos, SettingsUtil.CAMERA_FACING_FRONT),
-                    this.getActivity().getApplicationContext());
-            mVideoQualitiesBack = mPictureSizes.videoQualitiesBack.get();
-            mVideoQualitiesFront = mPictureSizes.videoQualitiesFront.get();
             loader.release();
 
             // Back camera.
@@ -921,58 +816,6 @@ public class CameraSettingsActivity extends FragmentActivity {
             }
             //Storage.DIRECTORY = Storage.DEFAULT_DIRECTORY;
             //Log.i(TAG, "restore Storage.DIRECTORY = " + Storage.DIRECTORY);
-        }
-
-        private void setPictureSizeListPreference(ListPreference listPreference, List<Size> cameraSizes) {
-            if (listPreference != null) {
-                Size maxSize = null;
-                CharSequence[] entries = new CharSequence[cameraSizes.size()];
-                CharSequence[] entryValues = new CharSequence[cameraSizes.size()];
-
-                for (int i = 0; i < cameraSizes.size(); i++) {
-                    Size size = cameraSizes.get(i);
-                    String resolutionString = size.getWidth() + "x" + size.getHeight();
-                    entries[i] = resolutionString;
-                    entryValues[i] = resolutionString;
-                    if (maxSize == null || (size.getWidth() * size.getHeight() >
-                            maxSize.getWidth() * maxSize.getHeight())) {
-                        maxSize = size;
-                    }
-                }
-
-                listPreference.setEntries(entries);
-                listPreference.setEntryValues(entryValues);
-                if (maxSize != null && listPreference.getEntry() == null) {
-                    String maxResolutionString = maxSize.getWidth() + "x" + maxSize.getHeight();
-                    listPreference.setValue(maxResolutionString);
-                    listPreference.setSummary(maxResolutionString);
-                } else {
-                    listPreference.setSummary(listPreference.getEntry());
-                }
-            }
-        }
-
-        private void setVideoQualitiesListPreference(ListPreference listPreference, SelectedVideoQualities videoQualities) {
-            if (listPreference != null) {
-                ArrayList<String> entries = new ArrayList<String>();
-                ArrayList<String> entryValues = new ArrayList<String>();
-                entries.add(mCamcorderProfileNames[videoQualities.large]);
-                if (videoQualities.medium != videoQualities.large) {
-                    entries.add(mCamcorderProfileNames[videoQualities.medium]);
-                }
-                if (videoQualities.small != videoQualities.medium) {
-                    entries.add(mCamcorderProfileNames[videoQualities.small]);
-                }
-                listPreference.setEntries(entries.toArray(new String[0]));
-                if (listPreference.getEntry() == null) {
-                    listPreference.setValue("large");
-                    listPreference.setSummary(mCamcorderProfileNames[videoQualities.large]);
-                } else {
-                    //listPreference.setValue(mSettingsManager.getString(SettingsManager.SCOPE_GLOBAL,
-                            //Keys.KEY_MEDIA_SAVE_PATH));
-                    listPreference.setSummary(listPreference.getEntry());
-                }
-            }
         }
     }
 }

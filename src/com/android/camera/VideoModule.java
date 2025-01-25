@@ -113,10 +113,8 @@ public class VideoModule extends CameraModule
     private static final int MSG_ENABLE_SHUTTER_BUTTON = 6;
     private static final int MSG_SWITCH_CAMERA = 8;
     private static final int MSG_SWITCH_CAMERA_START_ANIMATION = 9;
-    private static final int MSG_ANIMATE_VIDEO_STOP = 10;
 
     private static final long SHUTTER_BUTTON_TIMEOUT = 500L; // 500ms
-    private static final long TIME_VIDEO_CAN_STOP = 2000L; // 2000ms
 
     /**
      * An unpublished intent flag requesting to start recording straight away
@@ -301,13 +299,7 @@ public class VideoModule extends CameraModule
 
                     // Enable all camera controls.
                     mSwitchingCamera = false;
-                    mAppController.getCameraAppUI().setNewWheelViewEnabled(true);
                     break;
-                }
-
-                case MSG_ANIMATE_VIDEO_STOP: {
-                    mAppController.getCameraAppUI().animateBottomBarToLoadingStop();
-                    mAppController.getCameraAppUI().animateBottomBarToVideoStop(R.drawable.ic_stop);
                 }
 
                 default:
@@ -814,9 +806,9 @@ public class VideoModule extends CameraModule
     private void checkRecordingTime() {
         long delta = SystemClock.uptimeMillis() - mRecordingStartTime;
         Log.i(TAG, "checkRecordingTime startTime = " + mRecordingStartTime + ", delta = " + delta);
-        if (delta < TIME_VIDEO_CAN_STOP) {
+        if (delta < 1000) {
             try {
-                Thread.sleep(TIME_VIDEO_CAN_STOP - delta);
+                Thread.sleep(1000 - delta);
             } catch (Exception e) {
                 Log.e(TAG, "checkRecordingTime error:" + e);
             }
@@ -865,33 +857,20 @@ public class VideoModule extends CameraModule
             Log.d(TAG," mSwitchingCamera or isModeCoverHide not record!!!!!");
             return;
         }
-        ButtonManager buttonManager = mAppController.getButtonManager();
-
         boolean stop = mMediaRecorderRecording;
 
         if (stop) {
             long delta = SystemClock.uptimeMillis() - mRecordingStartTime;
             Log.i(TAG, "mRecordingStartTime = " + mRecordingStartTime + ", delta = " + delta);
-            if (delta < TIME_VIDEO_CAN_STOP) {
+            if (delta < 1500) {
                 Log.i(TAG, "recorder duration too short");
                 return;
             }
-
-            buttonManager.showButton(ButtonManager.BUTTON_CAMERA);
-            buttonManager.showButton(ButtonManager.BUTTON_NEW_WB);
-            mAppController.getCameraAppUI().setNewWheelViewVisibility(View.VISIBLE);
-            mAppController.getCameraAppUI().setRoundedThumbnailVisibility(View.VISIBLE);
-            mAppController.getCameraAppUI().setSettingsButtonClickable(true);
             // CameraAppUI mishandles mode option enable/disable
             // for video, override that
             mAppController.getCameraAppUI().enableModeOptions();
             onStopVideoRecording();
         } else {
-            buttonManager.hideButton(ButtonManager.BUTTON_CAMERA);
-            buttonManager.hideButton(ButtonManager.BUTTON_NEW_WB);
-            mAppController.getCameraAppUI().setNewWheelViewVisibility(View.INVISIBLE);
-            mAppController.getCameraAppUI().setRoundedThumbnailVisibility(View.INVISIBLE);
-            mAppController.getCameraAppUI().setSettingsButtonClickable(false);
             int countDownDuration = mActivity.getSettingsManager()
                 .getInteger(SettingsManager.SCOPE_GLOBAL, Keys.KEY_COUNTDOWN_DURATION);
             mTimerDuration = countDownDuration;
@@ -1186,7 +1165,6 @@ public class VideoModule extends CameraModule
             mAppController.getCameraAppUI().disableModeOptions();
         else
             mAppController.getCameraAppUI().setSwipeEnabled(true);
-        onPreviewEnabled(true);
     }
 
     @Override
@@ -1209,7 +1187,7 @@ public class VideoModule extends CameraModule
         if (mFocusManager != null) {
             mFocusManager.onPreviewStopped();
         }
-        onPreviewEnabled(false);
+        mPreviewing = false;
     }
 
     private void closeCamera() {
@@ -1221,31 +1199,11 @@ public class VideoModule extends CameraModule
         mCameraDevice.setZoomChangeListener(null);
         mActivity.getCameraProvider().releaseCamera(mCameraDevice.getCameraId());
         mCameraDevice = null;
-        onPreviewEnabled(false);
+        mPreviewing = false;
         mSnapshotInProgress = false;
         if (mFocusManager != null) {
             mFocusManager.onCameraReleased();
         }
-    }
-
-    public void onPreviewEnabled(boolean previewing) {
-        mPreviewing = previewing;
-        if (previewing) {
-                mAppController.getCameraAppUI().enableModeOptions();
-                ButtonManager buttonManager = mAppController.getButtonManager();
-                buttonManager.enableCameraButton();
-                buttonManager.enableButton(ButtonManager.BUTTON_FLASH);
-                buttonManager.enableButton(ButtonManager.BUTTON_NEW_WB);
-            } else {
-                ButtonManager buttonManager = mAppController.getButtonManager();
-                buttonManager.disableCameraButtonAndBlock();
-                buttonManager.disableButton(ButtonManager.BUTTON_FLASH);
-                buttonManager.disableButton(ButtonManager.BUTTON_NEW_WB);
-            }
-            if (mAppController.getCameraAppUI().getIsNullRoundedThumbnailView())
-                mAppController.getCameraAppUI().setRoundedThumbnailViewClickable(previewing);
-            mAppController.getCameraAppUI().setNewWheelViewEnabled(previewing);
-            mAppController.getCameraAppUI().setSettingsButtonClickable(previewing);
     }
 
     @Override
@@ -1665,8 +1623,7 @@ public class VideoModule extends CameraModule
                     // A special case of mode options closing: during capture it should
                     // not be possible to change mode state.
                     mAppController.getCameraAppUI().hideModeOptions();
-                    mAppController.getCameraAppUI().animateBottomBarToLoadingStart();
-                    mHandler.sendEmptyMessageDelayed(MSG_ANIMATE_VIDEO_STOP, TIME_VIDEO_CAN_STOP);
+                    mAppController.getCameraAppUI().animateBottomBarToVideoStop(R.drawable.ic_stop);
                     mUI.showRecordingUI(true);
 
                     setFocusParameters();
@@ -1705,20 +1662,8 @@ public class VideoModule extends CameraModule
         // TODO Auto-generated method stub
         if (mPaused) return;
         Log.i(TAG, "onSettingChanged = " + key);
-        if (Keys.KEY_WHITEBALANCE.equals(key)) {
-            setWhiteBalance();
-        }
         if (mCameraDevice != null)
             mCameraDevice.applySettings(mCameraSettings);
-        if (isCameraFrontFacing() && key.equals(Keys.KEY_VIDEO_QUALITY_FRONT)) {
-            stopPreview();
-            startPreview();
-        }
-
-        if (!isCameraFrontFacing() && key.equals(Keys.KEY_VIDEO_QUALITY_BACK)) {
-            stopPreview();
-            startPreview();
-        }
     }
 
     private Bitmap getVideoThumbnail() {
@@ -1758,14 +1703,9 @@ public class VideoModule extends CameraModule
         // Do nothing if camera device is still capturing photo. Monkey test can trigger app crashes
         // (b/17313985) without this check. Crash could also be reproduced by continuously tapping
         // on shutter button and preview with two fingers.
-        while (mSnapshotInProgress) {
+        if (mSnapshotInProgress) {
             Log.v(TAG, "Skip stopVideoRecording since snapshot in progress");
-            try {
-                Thread.sleep(500);
-            } catch (Exception e) {
-                Log.v(TAG, "Got exception: " + e.toString());
-            }
-            //return true;
+            return true;
         }
         Log.v(TAG, "stopVideoRecording");
 
@@ -2037,8 +1977,7 @@ public class VideoModule extends CameraModule
             return;
         }
         setAutoWhiteBalanceLockIfSupported();
-        //updateParametersWhiteBalance();
-		setWhiteBalance();
+        updateParametersWhiteBalance();
     }
 
     @TargetApi(Build.VERSION_CODES.JELLY_BEAN)
@@ -2067,12 +2006,6 @@ public class VideoModule extends CameraModule
         }
     }
 
-    private void setWhiteBalance() {
-        SettingsManager settingsManager = mActivity.getSettingsManager();
-        String value = settingsManager.getString(mAppController.getCameraScope(),
-                Keys.KEY_WHITEBALANCE);
-        setWhiteBalanceInternal(value);
-    }
     public void setWhiteBalanceInternal(String value)  {
         if (DEBUG) Log.i(TAG,"setWhiteBalance = " + value);
         CameraCapabilities.Stringifier stringifier = mCameraCapabilities.getStringifier();
@@ -2091,13 +2024,6 @@ public class VideoModule extends CameraModule
         if (mUI.isCountingDown()) {
             // Cancel on-going countdown.
             mUI.cancelCountDown();
-
-            ButtonManager buttonManager = mAppController.getButtonManager();
-            buttonManager.showButton(ButtonManager.BUTTON_CAMERA);
-            buttonManager.showButton(ButtonManager.BUTTON_NEW_WB);
-            mAppController.getCameraAppUI().setNewWheelViewVisibility(View.VISIBLE);
-            mAppController.getCameraAppUI().setRoundedThumbnailVisibility(View.VISIBLE);
-            mAppController.getCameraAppUI().setSettingsButtonClickable(true);
             mAppController.getCameraAppUI().transitionToCapture();
             mAppController.getCameraAppUI().showModeOptions();
         }
@@ -2123,16 +2049,6 @@ public class VideoModule extends CameraModule
         mUI.onOrientationChanged(orientationManager, orientationManager.getDeviceOrientation());
 
         showVideoSnapshotUI(false);
-
-        ButtonManager buttonManager = mAppController.getButtonManager();
-        buttonManager.showButton(ButtonManager.BUTTON_CAMERA);
-        buttonManager.showButton(ButtonManager.BUTTON_NEW_WB);
-        mAppController.getCameraAppUI().setNewWheelViewVisibility(View.VISIBLE);
-        mAppController.getCameraAppUI().setRoundedThumbnailVisibility(View.VISIBLE);
-        mAppController.getCameraAppUI().setNewWheelViewEnabled(true);
-        mAppController.getCameraAppUI().setSettingsButtonClickable(true);
-        int modeIndex = mAppController.getAndroidContext().getResources().getInteger(R.integer.camera_mode_video);
-        mAppController.getCameraAppUI().setBottomBarShutterIcon(modeIndex);
 
         if (!mPreviewing) {
             requestCamera(mCameraId);
@@ -2235,7 +2151,6 @@ public class VideoModule extends CameraModule
     }
 
     private void switchCamera() {
-        mAppController.getCameraAppUI().setNewWheelViewEnabled(false);
         if (mPaused)  {
             return;
         }
@@ -2271,7 +2186,6 @@ public class VideoModule extends CameraModule
         // Start switch camera animation. Post a message because
         // onFrameAvailable from the old camera may already exist.
         mHandler.sendEmptyMessage(MSG_SWITCH_CAMERA_START_ANIMATION);
-        mAppController.freezeBlurScreenUntilPreviewReady();
         mUI.updateOnScreenIndicators(mCameraSettings);
     }
 

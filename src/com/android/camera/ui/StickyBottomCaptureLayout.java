@@ -196,11 +196,11 @@ public class StickyBottomCaptureLayout extends FrameLayout
                 uncoveredPreviewRect,
                 mModeOptionsOverlay.isModeOptionsHidden(),
                 mModeOptionsOverlay.getModeOptionsToggleWidth());
-        /*mRoundedThumbnailView.layout(
+        mRoundedThumbnailView.layout(
                 (int) roundedThumbnailViewPosition.x,
                 (int) roundedThumbnailViewPosition.y,
                 (int) roundedThumbnailViewPosition.x + mRoundedThumbnailView.getMeasuredWidth(),
-                (int) roundedThumbnailViewPosition.y + mRoundedThumbnailView.getMeasuredHeight());*/
+                (int) roundedThumbnailViewPosition.y + mRoundedThumbnailView.getMeasuredHeight());
 
         // Layout bottom bar.
         RectF bottomBarRect = mCaptureLayoutHelper.getBottomBarRect();

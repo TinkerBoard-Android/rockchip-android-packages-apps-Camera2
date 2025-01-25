@@ -145,7 +145,7 @@ public class MainActivityLayout extends FrameLayout {
                 // Intercept right swipe
                 if (deltaX >= Math.abs(deltaY) * 2) {
                     Log.i(TAG, "Intercept right swipe");
-                    //mTouchReceiver = mModeList;
+                    mTouchReceiver = mModeList;
                     onTouchEvent(mDown);
                     mModeOptionsOverlay.closeManualFocusBar();
                     return true;
@@ -153,7 +153,7 @@ public class MainActivityLayout extends FrameLayout {
                 // Intercept left swipe
                 else if (deltaX < -Math.abs(deltaY) * 2) {
                     Log.i(TAG, "Intercept left swipe");
-                    //mTouchReceiver = mFilmstripLayout;
+                    mTouchReceiver = mFilmstripLayout;
                     onTouchEvent(mDown);
                     mModeOptionsOverlay.closeManualFocusBar();
                     return true;

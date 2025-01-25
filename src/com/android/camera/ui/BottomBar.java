@@ -32,8 +32,6 @@ import android.view.MotionEvent;
 import android.view.TouchDelegate;
 import android.view.View;
 import android.view.WindowManager;
-import android.view.animation.Animation;
-import android.view.animation.AnimationUtils;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
@@ -77,7 +75,6 @@ public class BottomBar extends FrameLayout {
 
     private ShutterButton mShutterButton;
     private ImageView mShutterButtonIcon;
-    private ImageView mLoadingButtonIcon;
     private ImageButton mCancelButton;
 
     private int mBackgroundColor;
@@ -98,11 +95,8 @@ public class BottomBar extends FrameLayout {
 
     private RectF mRect = new RectF();
 
-    private Context mContext;
-
     public BottomBar(Context context, AttributeSet attrs) {
         super(context, attrs);
-        mContext = context;
         mCircleRadius = getResources()
                 .getDimensionPixelSize(R.dimen.video_capture_circle_diameter) / 2;
         mBackgroundAlphaOverlay = getResources()
@@ -211,7 +205,6 @@ public class BottomBar extends FrameLayout {
             }
         });
         mShutterButtonIcon = (ImageView) findViewById(R.id.shutter_button_icon);
-        mLoadingButtonIcon = (ImageView) findViewById(R.id.loading_icon);
 
         mCancelButton =
                 (ImageButton) findViewById(R.id.shutter_cancel_button);
@@ -531,17 +524,6 @@ public class BottomBar extends FrameLayout {
             iconDrawable = iconDrawable.mutate();
         }
         mShutterButtonIcon.setImageDrawable(iconDrawable);
-    }
-
-    public void animateToLoadingStart() {
-        mShutterButtonIcon.setVisibility(View.INVISIBLE);
-        Animation hyperspaceJumpAnimation = AnimationUtils.loadAnimation(mContext, R.anim.rotate_animation);
-        mLoadingButtonIcon.startAnimation(hyperspaceJumpAnimation);
-    }
-
-    public void animateToLoadingStop() {
-        mShutterButtonIcon.setVisibility(View.VISIBLE);
-        mLoadingButtonIcon.clearAnimation();
     }
 
     /**
