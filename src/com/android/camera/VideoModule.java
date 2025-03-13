@@ -1358,7 +1358,7 @@ public class VideoModule extends CameraModule
         // Set output file.
         // Try Uri in the intent first. If it doesn't exist, use our own
         // instead.
-        if ((mVideoFileDescriptor != null) && (mCurrentVideoValues != null)) {
+        if (mVideoFileDescriptor != null) {
             mMediaRecorder.setOutputFile(mVideoFileDescriptor.getFileDescriptor());
         } else {
             releaseMediaRecorder();
@@ -1473,13 +1473,15 @@ public class VideoModule extends CameraModule
         } else {
             Log.w(TAG, "Video duration <= 0 : " + duration);
         }
-        mCurrentVideoValues.put(Video.Media.SIZE, mVideoFileDescriptor.getStatSize());
-        mCurrentVideoValues.put(Video.Media.DURATION, duration);
-        mCurrentVideoValues.put(Video.Media.IS_PENDING, 0);
-        getServices().getMediaSaver().addVideo(mCurrentVideoUri,
+        if (mCurrentVideoValues != null) {
+            mCurrentVideoValues.put(Video.Media.SIZE, mVideoFileDescriptor.getStatSize());
+            mCurrentVideoValues.put(Video.Media.DURATION, duration);
+            mCurrentVideoValues.put(Video.Media.IS_PENDING, 0);
+            getServices().getMediaSaver().addVideo(mCurrentVideoUri,
                 mCurrentVideoValues, mOnVideoSavedListener);
-        logVideoCapture(duration);
-        mCurrentVideoValues = null;
+            logVideoCapture(duration);
+            mCurrentVideoValues = null;
+        }
     }
 
     private void deleteVideoFile(String fileName) {
@@ -1752,7 +1754,8 @@ public class VideoModule extends CameraModule
                 if (mIsVideoCaptureIntent) {
                     // if no file save is needed, we can show the post capture UI now
                     showCaptureResult();
-                } else if (mVideoFileDescriptor != null) {
+                }
+                if (mVideoFileDescriptor != null) {
                     saveVideo();
                 }
             }
