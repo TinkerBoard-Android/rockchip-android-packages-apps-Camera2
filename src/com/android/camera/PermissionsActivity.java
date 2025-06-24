@@ -60,7 +60,7 @@ public class PermissionsActivity extends QuickActivity {
         @Override
         public void onReceive(Context context, Intent intent) {
           Log.v(TAG, "received intent, finishing: " + intent.getAction());
-          finish();
+          //finish();
         }
     };
 
@@ -129,7 +129,7 @@ public class PermissionsActivity extends QuickActivity {
 
         Log.v(TAG, "mNumPermissionsToRequest:" + mNumPermissionsToRequest);
         if (mNumPermissionsToRequest != 0) {
-            if (!isKeyguardLocked() && !mSettingsManager.getBoolean(SettingsManager.SCOPE_GLOBAL,
+            if (/*!isKeyguardLocked() && */!mSettingsManager.getBoolean(SettingsManager.SCOPE_GLOBAL,
                     Keys.KEY_HAS_SEEN_PERMISSIONS_DIALOGS)) {
                 buildPermissionsRequest();
             } else {
