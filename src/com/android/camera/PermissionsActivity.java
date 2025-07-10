@@ -119,22 +119,6 @@ public class PermissionsActivity extends QuickActivity {
             mFlagHasMicrophonePermission = true;
         }
 
-        if (checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE)
-                != PackageManager.PERMISSION_GRANTED) {
-            mNumPermissionsToRequest++;
-            mShouldRequestStoragePermission = true;
-        } else {
-            mFlagHasStoragePermission = true;
-        }
-
-        if (checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                != PackageManager.PERMISSION_GRANTED) {
-            mNumPermissionsToRequest++;
-            mShouldRequestWriteStoragePermission = true;
-        } else {
-            mFlagHasWriteStoragePermission = true;
-        }
-
         if (mSettingsManager.getBoolean(SettingsManager.SCOPE_GLOBAL,
             Keys.KEY_RECORD_LOCATION)
                 && (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)
@@ -172,16 +156,6 @@ public class PermissionsActivity extends QuickActivity {
             mIndexPermissionRequestMicrophone = permissionsRequestIndex;
             permissionsRequestIndex++;
         }
-        if (mShouldRequestStoragePermission) {
-            permissionsToRequest[permissionsRequestIndex] = Manifest.permission.READ_EXTERNAL_STORAGE;
-            mIndexPermissionRequestStorage = permissionsRequestIndex;
-            permissionsRequestIndex++;
-        }
-        if (mShouldRequestWriteStoragePermission) {
-            permissionsToRequest[permissionsRequestIndex] = Manifest.permission.WRITE_EXTERNAL_STORAGE;
-            mIndexPermissionRequestWriteStorage = permissionsRequestIndex;
-            permissionsRequestIndex++;
-        }
         if (mShouldRequestLocationPermission) {
             permissionsToRequest[permissionsRequestIndex] = Manifest.permission.ACCESS_COARSE_LOCATION;
             mIndexPermissionRequestLocation = permissionsRequestIndex;
@@ -212,24 +186,6 @@ public class PermissionsActivity extends QuickActivity {
             if (grantResults.length > 0 && grantResults[mIndexPermissionRequestMicrophone] ==
                     PackageManager.PERMISSION_GRANTED) {
                 mFlagHasMicrophonePermission = true;
-            } else {
-                handlePermissionsFailure();
-            }
-        }
-        if (mShouldRequestStoragePermission) {
-            if (grantResults.length > 0 && grantResults[mIndexPermissionRequestStorage] ==
-                    PackageManager.PERMISSION_GRANTED) {
-                Log.v(TAG, "READ_EXTERNAL_STORAGE success");
-                mFlagHasStoragePermission = true;
-            } else {
-                handlePermissionsFailure();
-            }
-        }
-        if (mShouldRequestWriteStoragePermission) {
-            if (grantResults.length > 0 && grantResults[mIndexPermissionRequestWriteStorage] ==
-                    PackageManager.PERMISSION_GRANTED) {
-                Log.v(TAG, "WRITE_EXTERNAL_STORAGE success");
-                mFlagHasWriteStoragePermission = true;
             } else {
                 handlePermissionsFailure();
             }
