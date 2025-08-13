@@ -1563,11 +1563,10 @@ public class CameraActivity extends QuickActivity
         profile.mark("OneCameraManager.get");
 
         try {
+            CameraAgent cameraAgent = CameraAgentFactory.getAndroidCameraAgent(mAppContext,
+                    CameraAgentFactory.CameraApi.API_1);
             mCameraController = new CameraController(mAppContext, this, mMainHandler,
-                    CameraAgentFactory.getAndroidCameraAgent(mAppContext,
-                            CameraAgentFactory.CameraApi.API_1),
-                    CameraAgentFactory.getAndroidCameraAgent(mAppContext,
-                            CameraAgentFactory.CameraApi.AUTO),
+                    cameraAgent, cameraAgent,
                     mActiveCameraDeviceTracker);
             mCameraController.setCameraExceptionHandler(
                     new CameraExceptionHandler(mCameraExceptionCallback, mMainHandler));
@@ -2509,7 +2508,6 @@ public class CameraActivity extends QuickActivity
             mCurrentModule.destroy();
         }
         CameraAgentFactory.recycle(CameraAgentFactory.CameraApi.API_1);
-        CameraAgentFactory.recycle(CameraAgentFactory.CameraApi.AUTO);
     }
 
     @Override
