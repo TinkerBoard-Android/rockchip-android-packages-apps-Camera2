@@ -2357,16 +2357,22 @@ public class CameraActivity extends QuickActivity
         rootLayout.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
             @Override
             public WindowInsets onApplyWindowInsets(View view, WindowInsets insets) {
+                int navBarTop = insets.getInsets(WindowInsets.Type.navigationBars()).top;
                 int navBarBottom = insets.getInsets(WindowInsets.Type.navigationBars()).bottom;
                 int navBarLeft = insets.getInsets(WindowInsets.Type.navigationBars()).left;
                 int navBarRight = insets.getInsets(WindowInsets.Type.navigationBars()).right;
+                Log.d(TAG, "navBarTop: " + navBarTop + ", navBarBottom: " + navBarBottom +
+                        ", navBarLeft: " + navBarLeft + ", navBarRight: " + navBarRight);
 
                 ViewGroup.MarginLayoutParams params =
                         (ViewGroup.MarginLayoutParams) view.getLayoutParams();
+                params.topMargin = navBarTop;
                 params.bottomMargin = navBarBottom;
                 params.leftMargin = navBarLeft;
                 params.rightMargin = navBarRight;
                 view.setLayoutParams(params);
+                view.requestLayout();
+                view.invalidate();
 
                 return WindowInsets.CONSUMED;
             }
